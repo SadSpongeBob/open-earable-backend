@@ -1,0 +1,40 @@
+package com.openearable.api.recording.model.entity
+
+import com.openearable.api.storage.model.dto.ContentType
+import java.time.Instant
+
+data class RecordingEntity(
+    val recordingId: String = "recordingIdGeneration",
+    val name: String,
+    val thumbnailKey: String?,
+    val video: File,
+    val sensors: List<Sensor>,
+    var projectId: String?,
+    val userId: String,
+    var uploadStatus: UploadStatus = UploadStatus.PENDING
+) {
+    data class Sensor(
+        val sensorId: String = "sensorIdGeneration",
+        val sensorIndex: Int,
+        val name: String,
+        val type: Type,
+        val file: File,
+    ) {
+        enum class Type {
+            HEART_RATE, THERMOMETER
+        }
+    }
+
+    data class File(
+        val filename: String,
+        val key: String,
+        val timestamp: Instant,
+        val contentType: ContentType,
+        val sizeBytes: Long,
+    )
+
+    enum class UploadStatus {
+        PENDING, COMPLETED, FAILED
+    }
+}
+
