@@ -7,9 +7,9 @@ import com.openearable.api.recording.model.http.UploadRecordingRequest
 import com.openearable.api.recording.model.http.UploadRecordingResponse
 import com.openearable.api.recording.model.mapper.RecordingMapper
 import com.openearable.api.storage.interfaces.out.StorageClient
+import com.openearable.api.storage.model.dto.ContentType
 import com.openearable.api.storage.model.dto.FileMetadata
 import com.openearable.api.storage.model.dto.PresignedPut
-import com.openearable.api.storage.model.dto.ContentType
 import com.openearable.api.storage.model.utils.S3KeyFactory
 import org.springframework.stereotype.Service
 
@@ -128,5 +128,24 @@ class RecordingService(
     private fun updateUploadStatus(entity: RecordingEntity, status: RecordingEntity.UploadStatus) {
         entity.uploadStatus = status
         recordingRepository.save(entity)
+    }
+
+    private fun isValid(
+        request: UploadRecordingRequest.FileRequest,
+        isSensor: Boolean = false,
+    ): Boolean {
+        if (request.sizeBytes <= 0) return false
+
+        return when (isSensor) {
+            false -> {
+                (request.sizeBytes <= 2_000_000_000L &&
+                    setOf(ContentType.MP4, ContentType.WEBM).contains(request.contentType))
+            }
+
+            true -> {
+                (request.sizeBytes <= 50_000_000L &&
+                    setOf(ContentType.JSON, ContentType.BINARY).contains(request.contentType))
+            }
+        }
     }
 }
