@@ -4,8 +4,8 @@ import org.springframework.boot.autoconfigure.SpringBootApplication
 import org.springframework.boot.runApplication
 
 @SpringBootApplication
-class OpenEarableApplication
+class ApiApplication
 
 fun main(args: Array<String>) {
-	runApplication<OpenEarableApplication>(*args)
+	runApplication<ApiApplication>(*args)
 }
