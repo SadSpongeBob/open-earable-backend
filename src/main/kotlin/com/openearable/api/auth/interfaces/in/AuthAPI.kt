@@ -1,0 +1,40 @@
+package com.openearable.api.auth.interfaces.`in`
+
+import com.openearable.api.auth.application.service.AuthenticationService
+import com.openearable.api.auth.model.http.AuthenticationRequest
+import com.openearable.api.auth.model.http.RefreshTokenRequest
+import com.openearable.api.auth.model.http.SignUpRequest
+import com.openearable.api.common.model.http.RestResponse
+import jakarta.validation.Valid
+import org.springframework.http.MediaType
+import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RestController
+
+@RestController
+@RequestMapping("/api/auth")
+class AuthAPI(private val authenticationService: AuthenticationService) {
+    @PostMapping("/register", consumes = [MediaType.APPLICATION_JSON_VALUE])
+    fun register(@Valid @RequestBody(required = true) signUpRequest: SignUpRequest): RestResponse {
+        return authenticationService
+            .register(signUpRequest)
+            .fold(ifLeft = { RestResponse.ko(it) }, ifRight = { RestResponse.ok(it) })
+    }
+
+    @PostMapping("/authentication", consumes = [MediaType.APPLICATION_JSON_VALUE])
+    fun authenticate(
+        @Valid @RequestBody(required = true) authRequest: AuthenticationRequest
+    ): RestResponse =
+        authenticationService
+            .authentication(authRequest)
+            .fold(ifLeft = { RestResponse.ko(it) }, ifRight = { RestResponse.ok(it) })
+
+    @PostMapping("/refresh", consumes = [MediaType.APPLICATION_JSON_VALUE])
+    fun refreshAccessToken(
+        @Valid @RequestBody(required = true) request: RefreshTokenRequest
+    ): RestResponse =
+        authenticationService
+            .refreshAccessToken(request)
+            .fold(ifLeft = { RestResponse.ko(it) }, ifRight = { RestResponse.ok(it) })
+}
