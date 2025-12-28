@@ -6,6 +6,5 @@ enum class ContentType(val mime: String) {
     JPEG("image/jpeg"),
     PNG("image/png"),
     JSON("application/json"),
-    CSV("text/csv"),
     BINARY("application/octet-stream");
 }
