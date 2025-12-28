@@ -1,0 +1,14 @@
+# The Development environment #
+###############################
+spring:
+  application:
+    name: Open Earable
+  docker:
+    compose:
+      enabled: true
+  elasticsearch:
+    uris: http://localhost:9200
+  data:
+    redis:
+      host: localhost
+      port: 6379
