@@ -43,7 +43,6 @@
 
         <!-- Logging -->
         <kotlin-logging-jvm.version>3.0.5</kotlin-logging-jvm.version>
-        <logback-classic.version>1.5.8</logback-classic.version>
 
         <!-- Authentication & Authorization -->
         <jwt.version>0.11.5</jwt.version>
@@ -193,11 +192,6 @@
             <groupId>io.github.microutils</groupId>
             <artifactId>kotlin-logging-jvm</artifactId>
             <version>${kotlin-logging-jvm.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>ch.qos.logback</groupId>
-            <artifactId>logback-classic</artifactId>
-            <version>${logback-classic.version}</version>
         </dependency>
 
         <!-- Auth -->
