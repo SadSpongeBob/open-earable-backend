@@ -29,7 +29,7 @@ data class SignUpRequest(
     }
 
     private fun nameIsValid(): Boolean {
-        val nameRegex = Regex("^[a-zA-Z0-9._-]{3,20}\$")
+        val nameRegex = Regex("^[A-Za-z]+(?: [A-Za-z]+)*\$")
         return name.matches(nameRegex)
     }
 }
