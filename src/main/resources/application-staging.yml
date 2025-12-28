@@ -12,3 +12,25 @@ spring:
     redis:
       host: redis
       port: 6379
+
+auth:
+  exclude:
+    patterns: >
+      /api/auth/register,
+      /api/auth/authentication,
+      /api/auth/refresh
+  cors:
+    urls: >
+      http://localhost:8081
+    allowed-methods: >
+      POST,
+      PUT,
+      GET,
+      DELETE
+  jwt:
+    algorithm:
+      "HmacSHA256"
+    secret:
+      "fbS+UjhnxGHG/+pR0PRdO1KjMuQoJIMwSUCrFTWV6bs="
+    accessTokenExpiration: 86400000
+    refreshTokenExpiration: 86400000
