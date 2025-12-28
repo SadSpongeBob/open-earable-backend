@@ -1,6 +1,6 @@
-package com.openearable.api.model.validation
+package com.openearable.api.common.model.validation
 
-import com.openearable.api.model.util.MailValidator
+import com.openearable.api.common.model.util.MailValidator
 import jakarta.validation.ConstraintValidator
 import jakarta.validation.ConstraintValidatorContext
 

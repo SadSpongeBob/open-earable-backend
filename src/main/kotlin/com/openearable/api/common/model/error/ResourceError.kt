@@ -1,4 +1,4 @@
-package com.openearable.api.model.error
+package com.openearable.api.common.model.error
 
 sealed interface ResourceError : Error {
     val message: String

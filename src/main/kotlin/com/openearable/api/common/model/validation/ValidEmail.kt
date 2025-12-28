@@ -1,4 +1,4 @@
-package com.openearable.api.model.validation
+package com.openearable.api.common.model.validation
 
 import jakarta.validation.Constraint
 import jakarta.validation.Payload

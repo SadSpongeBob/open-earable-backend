@@ -1,6 +1,6 @@
-package com.openearable.api.model.http
+package com.openearable.api.common.model.http
 
-import com.openearable.api.model.error.ResourceError
+import com.openearable.api.common.model.error.ResourceError
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 

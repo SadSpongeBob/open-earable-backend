@@ -1,4 +1,4 @@
-package com.openearable.api.model.util
+package com.openearable.api.common.model.util
 
 import java.util.regex.Pattern
 import org.apache.commons.validator.routines.EmailValidator
