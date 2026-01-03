@@ -22,7 +22,7 @@ data class UploadRecordingRequest(
     data class SensorRequest(
         @JsonProperty("sensorIndex") val sensorIndex: Int,
         @JsonProperty("name") @field:NotBlank val name: String,
-        @JsonProperty("type") val type: RecordingEntity.Sensor.Type,
+        @JsonProperty("type") val type: RecordingEntity.SensorType,
         @JsonProperty("file") @field:Valid val file: FileRequest,
     ) {
         @AssertTrue(message = "Sensor is not valid")

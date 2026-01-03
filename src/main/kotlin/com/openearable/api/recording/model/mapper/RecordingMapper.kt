@@ -78,7 +78,7 @@ object RecordingMapper {
             sensorId = sensor.sensorId,
             name = sensor.name,
             type = sensor.type,
-            file =
+            sensor =
                 UploadRecordingResponse.FileResponse(
                     filename = sensor.file.filename,
                     key = sensor.presignedPut.key,

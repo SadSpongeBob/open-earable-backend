@@ -27,14 +27,9 @@ data class RecordingEntity(
         val sensorId: String = "sensorIdGeneration",
         @Field(name = "sensorIndex", type = FieldType.Integer) val sensorIndex: Int,
         @Field(name = "name", type = FieldType.Text) val name: String,
-        @Field(name = "type", type = FieldType.Keyword) val type: Type,
+        @Field(name = "type", type = FieldType.Keyword) val type: SensorType,
         @Field(name = "file", type = FieldType.Object) val file: File,
-    ) {
-        enum class Type {
-            HEART_RATE,
-            THERMOMETER,
-        }
-    }
+    )
 
     data class File(
         @Field(name = "filename", type = FieldType.Text) val filename: String,
@@ -53,6 +48,11 @@ data class RecordingEntity(
         PENDING,
         COMPLETED,
         FAILED,
+    }
+
+    enum class SensorType {
+        HEART_RATE,
+        THERMOMETER,
     }
 
     enum class ContentType(val mime: String) {
