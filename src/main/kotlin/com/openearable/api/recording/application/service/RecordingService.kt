@@ -10,6 +10,7 @@ import com.openearable.api.project.interfaces.out.ProjectRepository
 import com.openearable.api.recording.interfaces.out.RecordingRepository
 import com.openearable.api.recording.model.dto.SensorPresigned
 import com.openearable.api.recording.model.entity.RecordingEntity
+import com.openearable.api.recording.model.http.RecordingDto
 import com.openearable.api.recording.model.http.UploadRecordingRequest
 import com.openearable.api.recording.model.http.UploadRecordingResponse
 import com.openearable.api.recording.model.mapper.RecordingMapper
@@ -74,24 +75,52 @@ class RecordingService(
             .flatMap { it }
     }
 
-    fun completeUpload(recordingId: String, userId: String) {
-        val recordingOptional = recordingRepository.findById(recordingId)
-        if (recordingOptional.isPresent) {
-            val recording = recordingOptional.get()
-            if (recording.userId != userId) {
-                throw Error()
+    fun completeUpload(recordingId: String, userId: String): Either<ResourceError, RecordingDto> {
+        return Either.catch {
+                val recordingOptional = recordingRepository.findById(recordingId)
+                if (recordingOptional.isPresent) {
+                    val recording = recordingOptional.get()
+                    if (recording.userId != userId) {
+                        return@catch ResourceError.NotAllowedError().left()
+                    }
+
+                    if (!validateVideo(recording.video)) {
+                        return@catch ResourceError.BadRequestError(
+                                "Uploaded video does not match the declared metadata"
+                            )
+                            .left()
+                    }
+
+                    recording.sensors.forEach { sensor ->
+                        if (!validateSensor(sensor)) {
+                            return@catch ResourceError.BadRequestError(
+                                    "Uploaded sensor with sensorId: ${sensor.sensorId} does not match the declared metadata"
+                                )
+                                .left()
+                        }
+                    }
+
+                    val updatedRecording =
+                        updateUploadStatus(recording, RecordingEntity.UploadStatus.COMPLETED)
+
+                    val thumbnailUrl =
+                        updatedRecording.thumbnailKey?.let { storageClient.generateGetUrl(it) }
+                    RecordingMapper.mapEntityToDto(updatedRecording, thumbnailUrl).right()
+                } else {
+                    return@catch ResourceError.NotFoundError(
+                            recordingId,
+                            "Recording with recordingId",
+                        )
+                        .left()
+                }
             }
-
-            // TODO: also check if metadata.contentType = recording.contentType.mime
-
-            if (!validateVideo(recording.video)) throw Error()
-
-            recording.sensors.forEach { sensor -> if (!validateSensor(sensor)) throw Error() }
-
-            updateUploadStatus(recording, RecordingEntity.UploadStatus.COMPLETED)
-        } else {
-            throw Error()
-        }
+            .onLeft {
+                logger.error {
+                    "An unexpected error occurred: ${it.message}, and the stackTrace is: ${it.stackTraceToString()}"
+                }
+            }
+            .mapLeft { ResourceError.InternalError() }
+            .flatMap { it }
     }
 
     private fun createDatabaseHolder(
@@ -176,8 +205,11 @@ class RecordingService(
         return this.sizeBytes >= metaData.sizeBytes && this.contentType.mime == metaData.contentType
     }
 
-    private fun updateUploadStatus(entity: RecordingEntity, status: RecordingEntity.UploadStatus) {
+    private fun updateUploadStatus(
+        entity: RecordingEntity,
+        status: RecordingEntity.UploadStatus,
+    ): RecordingEntity {
         entity.uploadStatus = status
-        recordingRepository.save(entity)
+        return recordingRepository.save(entity)
     }
 }

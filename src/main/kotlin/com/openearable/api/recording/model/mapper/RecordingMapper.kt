@@ -2,6 +2,7 @@ package com.openearable.api.recording.model.mapper
 
 import com.openearable.api.recording.model.dto.SensorPresigned
 import com.openearable.api.recording.model.entity.RecordingEntity
+import com.openearable.api.recording.model.http.RecordingDto
 import com.openearable.api.recording.model.http.UploadRecordingRequest
 import com.openearable.api.recording.model.http.UploadRecordingResponse
 import com.openearable.api.storage.model.dto.PresignedPut
@@ -23,6 +24,17 @@ object RecordingMapper {
             projectId = request.projectId,
             userId = userId,
             thumbnailKey = thumbnailKey,
+        )
+
+    fun mapEntityToDto(entity: RecordingEntity, thumbnailUrl: String?): RecordingDto =
+        RecordingDto(
+            recordingId = entity.recordingId,
+            name = entity.name,
+            thumbnailUrl = thumbnailUrl,
+            videoTimestamp = entity.video.timestamp,
+            projectId = entity.projectId,
+            userId = entity.userId,
+            uploadStatus = entity.uploadStatus,
         )
 
     fun mapEntityToUploadResponse(
