@@ -21,7 +21,7 @@ import com.openearable.api.storage.model.utils.S3KeyFactory
 import mu.KotlinLogging
 import org.springframework.stereotype.Service
 
-val logger = KotlinLogging.logger {}
+private val logger = KotlinLogging.logger {}
 
 @Service
 class RecordingService(
