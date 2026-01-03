@@ -63,6 +63,14 @@ class RecordingService(
                             .left()
                     }
                 } else {
+                    if (recordingRepository.existsByNameAndUserId(request.name, userId)) {
+                        return@catch ResourceError.ConflictError(
+                                request.name,
+                                "Recording with name",
+                                "for user with userId: $userId",
+                            )
+                            .left()
+                    }
                     createDatabaseHolder(request, userId).right()
                 }
             }
