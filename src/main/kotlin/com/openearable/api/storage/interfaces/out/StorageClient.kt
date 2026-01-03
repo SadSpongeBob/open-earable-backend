@@ -1,6 +1,6 @@
 package com.openearable.api.storage.interfaces.out
 
-import com.openearable.api.storage.model.dto.ContentType
+import com.openearable.api.recording.model.entity.RecordingEntity
 import com.openearable.api.storage.model.dto.FileMetadata
 import com.openearable.api.storage.model.dto.PresignedPut
 import java.time.Duration
@@ -26,7 +26,7 @@ class StorageClient(
 ) {
     fun generatePutUrl(
         key: String,
-        contentType: ContentType,
+        contentType: RecordingEntity.ContentType,
         expires: Duration = expiresIn,
     ): PresignedPut {
         val putRequest =

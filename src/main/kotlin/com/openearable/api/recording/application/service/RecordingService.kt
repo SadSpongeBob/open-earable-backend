@@ -7,7 +7,6 @@ import com.openearable.api.recording.model.http.UploadRecordingRequest
 import com.openearable.api.recording.model.http.UploadRecordingResponse
 import com.openearable.api.recording.model.mapper.RecordingMapper
 import com.openearable.api.storage.interfaces.out.StorageClient
-import com.openearable.api.storage.model.dto.ContentType
 import com.openearable.api.storage.model.dto.FileMetadata
 import com.openearable.api.storage.model.dto.PresignedPut
 import com.openearable.api.storage.model.utils.S3KeyFactory
@@ -32,7 +31,8 @@ class RecordingService(
         val sensorsPresigned = request.sensors.map { signSensor(userId, recordingId, it) }
 
         val videoPresigned = signVideo(userId, recordingId, request.video)
-        val thumbnailPresigned = request.thumbnailContent?.let { signThumbnail(userId, recordingId, it) }
+        val thumbnailPresigned =
+            request.thumbnailContent?.let { signThumbnail(userId, recordingId, it) }
 
         val sensorEntities = sensorsPresigned.map { RecordingMapper.mapSensorPresignedToEntity(it) }
 
@@ -43,7 +43,7 @@ class RecordingService(
                 sensors = sensorEntities,
                 userId = userId,
                 recordingId = recordingId,
-                thumbnailKey = thumbnailPresigned?.key
+                thumbnailKey = thumbnailPresigned?.key,
             )
         recordingRepository.save(recordingEntity)
 
@@ -104,7 +104,7 @@ class RecordingService(
     private fun signThumbnail(
         userId: String,
         recordingId: String,
-        thumbnailType: ContentType,
+        thumbnailType: RecordingEntity.ContentType,
     ): PresignedPut {
         val thumbnailKey = S3KeyFactory.videoKey(userId, recordingId, "thumbnail")
 
@@ -139,12 +139,14 @@ class RecordingService(
         return when (isSensor) {
             false -> {
                 (request.sizeBytes <= 2_000_000_000L &&
-                    setOf(ContentType.MP4, ContentType.WEBM).contains(request.contentType))
+                    setOf(RecordingEntity.ContentType.MP4, RecordingEntity.ContentType.WEBM)
+                        .contains(request.contentType))
             }
 
             true -> {
                 (request.sizeBytes <= 50_000_000L &&
-                    setOf(ContentType.JSON, ContentType.BINARY).contains(request.contentType))
+                    setOf(RecordingEntity.ContentType.JSON, RecordingEntity.ContentType.BINARY)
+                        .contains(request.contentType))
             }
         }
     }
