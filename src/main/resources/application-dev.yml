@@ -1,0 +1,36 @@
+# The Development environment #
+###############################
+spring:
+  application:
+    name: Open Earable
+  docker:
+    compose:
+      enabled: true
+  elasticsearch:
+    uris: http://localhost:9200
+  data:
+    redis:
+      host: localhost
+      port: 6379
+
+auth:
+  exclude:
+    patterns: >
+      /api/auth/register,
+      /api/auth/authentication,
+      /api/auth/refresh
+  cors:
+    urls: >
+      http://localhost:8081
+    allowed-methods: >
+      POST,
+      PUT,
+      GET,
+      DELETE
+  jwt:
+    algorithm:
+      "HmacSHA256"
+    secret:
+      "fbS+UjhnxGHG/+pR0PRdO1KjMuQoJIMwSUCrFTWV6bs="
+    accessTokenExpiration: 86400000
+    refreshTokenExpiration: 86400000
