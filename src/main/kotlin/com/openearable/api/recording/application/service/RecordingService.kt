@@ -1,5 +1,12 @@
 package com.openearable.api.recording.application.service
 
+import arrow.core.Either
+import arrow.core.flatMap
+import arrow.core.left
+import arrow.core.right
+import com.openearable.api.common.model.error.ResourceError
+import com.openearable.api.common.model.util.IdGenerator
+import com.openearable.api.project.interfaces.out.ProjectRepository
 import com.openearable.api.recording.interfaces.out.RecordingRepository
 import com.openearable.api.recording.model.dto.SensorPresigned
 import com.openearable.api.recording.model.entity.RecordingEntity
@@ -10,24 +17,88 @@ import com.openearable.api.storage.interfaces.out.StorageClient
 import com.openearable.api.storage.model.dto.FileMetadata
 import com.openearable.api.storage.model.dto.PresignedPut
 import com.openearable.api.storage.model.utils.S3KeyFactory
+import mu.KotlinLogging
 import org.springframework.stereotype.Service
+
+val logger = KotlinLogging.logger {}
 
 @Service
 class RecordingService(
     private val storageClient: StorageClient,
     private val recordingRepository: RecordingRepository,
+    private val projectRepository: ProjectRepository,
 ) {
-    fun uploadRecording(request: UploadRecordingRequest, userId: String): UploadRecordingResponse {
-        /*
-         * TODO: check for userId && request.name && projectId if theres already such recording for
-         *      user
-         * TODO: validate projectId exists
-         * TODO: validate data size -> UploadValidator
-         * TODO: add recordingId to project
-         */
+    fun uploadRecording(
+        request: UploadRecordingRequest,
+        userId: String,
+    ): Either<ResourceError, UploadRecordingResponse> {
+        return Either.catch {
+                if (request.projectId != null) {
+                    val projectOptional = projectRepository.findById(request.projectId)
+                    if (projectOptional.isPresent) {
+                        val project = projectOptional.get()
+                        if (
+                            recordingRepository.existsByNameAndProjectId(
+                                request.name,
+                                request.projectId,
+                            )
+                        ) {
+                            return@catch ResourceError.ConflictError(
+                                    request.name,
+                                    "Recording with name",
+                                    "for project with projectId: ${request.projectId}",
+                                )
+                                .left()
+                        }
+                        val recordingId = IdGenerator.generateId("rcd")
+                        project.recordingIds += recordingId
+                        projectRepository.save(project)
+                        createDatabaseHolder(request, userId, recordingId).right()
+                    } else {
+                        return@catch ResourceError.NotFoundError(
+                                request.projectId,
+                                "Project with projectId",
+                            )
+                            .left()
+                    }
+                } else {
+                    createDatabaseHolder(request, userId).right()
+                }
+            }
+            .onLeft {
+                logger.error {
+                    "An unexpected error occurred: ${it.message}, and the stackTrace is: ${it.stackTraceToString()}"
+                }
+            }
+            .mapLeft { ResourceError.InternalError() }
+            .flatMap { it }
+    }
 
-        val recordingId = "recordingIdGeneration"
+    fun completeUpload(recordingId: String, userId: String) {
+        val recordingOptional = recordingRepository.findById(recordingId)
+        if (recordingOptional.isPresent) {
+            val recording = recordingOptional.get()
+            if (recording.userId != userId) {
+                throw Error()
+            }
 
+            // TODO: also check if metadata.contentType = recording.contentType.mime
+
+            if (!validateVideo(recording.video)) throw Error()
+
+            recording.sensors.forEach { sensor -> if (!validateSensor(sensor)) throw Error() }
+
+            updateUploadStatus(recording, RecordingEntity.UploadStatus.COMPLETED)
+        } else {
+            throw Error()
+        }
+    }
+
+    private fun createDatabaseHolder(
+        request: UploadRecordingRequest,
+        userId: String,
+        recordingId: String = IdGenerator.generateId("rcd"),
+    ): UploadRecordingResponse {
         val sensorsPresigned = request.sensors.map { signSensor(userId, recordingId, it) }
 
         val videoPresigned = signVideo(userId, recordingId, request.video)
@@ -56,26 +127,6 @@ class RecordingService(
                 thumbnailPresigned = thumbnailPresigned,
             )
         return response
-    }
-
-    fun completeUpload(recordingId: String, userId: String) {
-        val recordingOptional = recordingRepository.findById(recordingId)
-        if (recordingOptional.isPresent) {
-            val recording = recordingOptional.get()
-            if (recording.userId != userId) {
-                throw Error()
-            }
-
-            // TODO: also check if metadata.contentType = recording.contentType.mime
-
-            if (!validateVideo(recording.video)) throw Error()
-
-            recording.sensors.forEach { sensor -> if (!validateSensor(sensor)) throw Error() }
-
-            updateUploadStatus(recording, RecordingEntity.UploadStatus.COMPLETED)
-        } else {
-            throw Error()
-        }
     }
 
     private fun signSensor(
