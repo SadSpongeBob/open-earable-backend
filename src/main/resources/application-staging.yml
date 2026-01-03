@@ -13,6 +13,11 @@ spring:
       host: redis
       port: 6379
 
+aws:
+  region: eu-1
+  bucketName: your-bucket-name
+  expiration: PT10M   # 10 minutes
+
 auth:
   exclude:
     patterns: >
