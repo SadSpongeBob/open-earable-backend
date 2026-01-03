@@ -129,25 +129,4 @@ class RecordingService(
         entity.uploadStatus = status
         recordingRepository.save(entity)
     }
-
-    private fun isValid(
-        request: UploadRecordingRequest.FileRequest,
-        isSensor: Boolean = false,
-    ): Boolean {
-        if (request.sizeBytes <= 0) return false
-
-        return when (isSensor) {
-            false -> {
-                (request.sizeBytes <= 2_000_000_000L &&
-                    setOf(RecordingEntity.ContentType.MP4, RecordingEntity.ContentType.WEBM)
-                        .contains(request.contentType))
-            }
-
-            true -> {
-                (request.sizeBytes <= 50_000_000L &&
-                    setOf(RecordingEntity.ContentType.JSON, RecordingEntity.ContentType.BINARY)
-                        .contains(request.contentType))
-            }
-        }
-    }
 }
