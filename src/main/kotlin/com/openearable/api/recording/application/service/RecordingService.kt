@@ -63,7 +63,7 @@ class RecordingService(
                             .left()
                     }
                 } else {
-                    if (recordingRepository.existsByNameAndUserId(request.name, userId)) {
+                    if (recordingRepository.existsByNameAndUserIdAndProjectIdIsNull(request.name, userId)) {
                         return@catch ResourceError.ConflictError(
                                 request.name,
                                 "Recording with name",
