@@ -21,8 +21,8 @@ import software.amazon.awssdk.services.s3.presigner.model.PutObjectPresignReques
 class StorageClient(
     private val s3Client: S3Client,
     private val s3Presigner: S3Presigner,
-    @Value("\${aws.expiration}") private val expiresIn: Duration,
-    @Value("\${aws.bucketName}") private val bucketName: String,
+    @Value("\${aws.s3.expiration}") private val expiresIn: Duration,
+    @Value("\${aws.s3.bucketName}") private val bucketName: String,
 ) {
     fun generatePutUrl(
         key: String,
