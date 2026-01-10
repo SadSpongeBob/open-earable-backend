@@ -7,6 +7,8 @@ import com.openearable.api.auth.model.http.SignUpRequest
 import com.openearable.api.common.model.http.RestResponse
 import jakarta.validation.Valid
 import org.springframework.http.MediaType
+import org.springframework.web.bind.annotation.DeleteMapping
+import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
@@ -37,4 +39,10 @@ class AuthAPI(private val authenticationService: AuthenticationService) {
         authenticationService
             .refreshAccessToken(request)
             .fold(ifLeft = { RestResponse.ko(it) }, ifRight = { RestResponse.ok(it) })
+
+    @DeleteMapping("/{emailAddress}/reset-password")
+    fun resetPassword(@PathVariable("emailAddress", required = true) emailAddress: String): RestResponse {
+        return authenticationService.resetPassword(emailAddress)
+            .fold(ifLeft = { RestResponse.ko(it) }, ifRight = { RestResponse.deleted(it) })
+    }
 }
