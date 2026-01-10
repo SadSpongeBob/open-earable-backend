@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 
 @RestController
-@RequestMapping("/api/auth")
+@RequestMapping("/api/auth", produces = [MediaType.APPLICATION_JSON_VALUE])
 class AuthAPI(private val authenticationService: AuthenticationService) {
     @PostMapping("/register", consumes = [MediaType.APPLICATION_JSON_VALUE])
     fun register(@Valid @RequestBody(required = true) signUpRequest: SignUpRequest): RestResponse {
