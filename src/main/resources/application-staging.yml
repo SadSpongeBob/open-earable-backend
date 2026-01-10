@@ -12,13 +12,24 @@ spring:
     redis:
       host: redis
       port: 6379
+  mail:
+    host: smtp.gmail.com
+    port: 587
+    username: ${MAIL_USERNAME}
+    password: ${MAIL_PASSWORD}
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.starttls.enable: true
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 5000
+      mail.smtp.writetimeout: 5000
 
 aws:
   region: eu-central-1
   s3:
     bucketName: open-earable-storage
-    access-key: [REDACTED]
-    secret-key: [REDACTED]
+    access-key: ${AWS_ACCESS}
+    secret-key: ${AWS_SECRET}
     expiration: PT10M   # 10 minutes
 
 auth:
@@ -26,7 +37,8 @@ auth:
     patterns: >
       /api/auth/register,
       /api/auth/authentication,
-      /api/auth/refresh
+      /api/auth/refresh,
+      /api/auth/*/reset-password
   cors:
     urls: >
       http://localhost:8081
@@ -38,7 +50,8 @@ auth:
   jwt:
     algorithm:
       "HmacSHA256"
-    secret:
-      "fbS+UjhnxGHG/+pR0PRdO1KjMuQoJIMwSUCrFTWV6bs="
+    secret: ${JWT_SECRET}
     accessTokenExpiration: 86400000
     refreshTokenExpiration: 86400000
+  email:
+    redirectBase: "open-earable://reset-password?token="
