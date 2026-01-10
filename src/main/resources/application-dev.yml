@@ -18,6 +18,7 @@ spring:
     username: ${MAIL_USERNAME:user@gmail.com}
     password: ${MAIL_PASSWORD:UserPassword}
     properties:
+      mail.smtp.ssl.trust: smtp.gmail.com
       mail.smtp.auth: true
       mail.smtp.starttls.enable: true
       mail.smtp.connectiontimeout: 5000
