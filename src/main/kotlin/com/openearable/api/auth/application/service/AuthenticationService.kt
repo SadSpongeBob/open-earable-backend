@@ -1,8 +1,10 @@
 package com.openearable.api.auth.application.service
 
 import arrow.core.Either
+import arrow.core.flatMap
 import arrow.core.left
 import arrow.core.right
+import com.openearable.api.auth.interfaces.out.EmailClient
 import com.openearable.api.auth.interfaces.out.RefreshTokenRepository
 import com.openearable.api.auth.model.entity.RefreshTokenEntity
 import com.openearable.api.auth.model.http.AuthenticationRequest
@@ -25,6 +27,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.Authentication
 import org.springframework.security.core.userdetails.User
 import org.springframework.security.core.userdetails.UserDetails
+import org.springframework.security.core.userdetails.UsernameNotFoundException
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -41,6 +44,7 @@ class AuthenticationService(
     private val refreshTokenRepository: RefreshTokenRepository,
     @Value("\${auth.jwt.accessTokenExpiration}") private val accessTokenExpiration: Long,
     @Value("\${auth.jwt.refreshTokenExpiration}") private val refreshTokenExpiration: Long,
+    private val emailClient: EmailClient,
 ) {
     /**
      * Registers the user and returns the access and refresh tokens.
@@ -193,6 +197,28 @@ class AuthenticationService(
                 }
             }
             .mapLeft { ResourceError.InternalError() }
+    }
+
+    /**
+     * Sends a reset password link to the email address.
+     *
+     * @author SadSpongeBob
+     */
+    fun resetPassword(emailAddress: String): Either<ResourceError, Unit> {
+        return Either.catch {
+            val user = userDetailsService.loadUserByUsername(emailAddress)
+            val authToken = createAccessToken(user)
+            emailClient.sendEmail(emailAddress, authToken)
+            Unit.right()
+        }.mapLeft { ex ->
+            when (ex) {
+                is UsernameNotFoundException -> ResourceError.NotFoundError(emailAddress, "User with email address")
+                else -> {
+                    logger.error { "An unexpected error occurred: ${ex.message}, and the stackTrace is: ${ex.stackTraceToString()}" }
+                    ResourceError.InternalError()
+                }
+            }
+        }.flatMap { it }
     }
 
     fun extractUserIdFromAuth(authentication: Authentication): String {

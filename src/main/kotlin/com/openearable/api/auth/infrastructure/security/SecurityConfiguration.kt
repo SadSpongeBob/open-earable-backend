@@ -1,4 +1,4 @@
-package com.openearable.api.auth.interfaces.`in`
+package com.openearable.api.auth.infrastructure.security
 
 import com.openearable.api.auth.application.service.AuthUserDetailsService
 import com.openearable.api.user.interfaces.out.UserRepository
@@ -83,5 +83,6 @@ class SecurityConfiguration(
         return http.build()
     }
 
-    @Bean fun encoder(): PasswordEncoder = BCryptPasswordEncoder()
+    @Bean
+    fun encoder(): PasswordEncoder = BCryptPasswordEncoder()
 }

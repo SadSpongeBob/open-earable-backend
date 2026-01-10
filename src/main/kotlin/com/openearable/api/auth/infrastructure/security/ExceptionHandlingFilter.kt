@@ -1,4 +1,4 @@
-package com.openearable.api.auth.interfaces.`in`
+package com.openearable.api.auth.infrastructure.security
 
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.openearable.api.common.model.error.ResourceError

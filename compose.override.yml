@@ -6,3 +6,4 @@ services:
       context: .
       dockerfile: Dockerfile
     image: sadspongebob/open-earable-backend:local
+    env_file: .env
