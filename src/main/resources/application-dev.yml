@@ -15,8 +15,8 @@ spring:
   mail:
     host: smtp.gmail.com
     port: 587
-    username: ${MAIL_USERNAME}
-    password: ${MAIL_PASSWORD}
+    username: ${MAIL_USERNAME:user@gmail.com}
+    password: ${MAIL_PASSWORD:UserPassword}
     properties:
       mail.smtp.auth: true
       mail.smtp.starttls.enable: true
@@ -28,8 +28,8 @@ aws:
   region: eu-central-1
   s3:
     bucketName: open-earable-storage
-    access-key: ${AWS_ACCESS}
-    secret-key: ${AWS_SECRET}
+    access-key: ${AWS_ACCESS:dummy-access-key}
+    secret-key: ${AWS_SECRET:dummy-secret-key}
     expiration: PT10M   # 10 minutes
 
 auth:
@@ -49,7 +49,7 @@ auth:
   jwt:
     algorithm:
       "HmacSHA256"
-    secret: ${JWT_SECRET}
+    secret: ${JWT_SECRET:f3b8a9c2e74d5f6b1a0c9e2d8f4a7c6e5b9d1f0a3c8e7d6b2a4f9e1c5d8}
     accessTokenExpiration: 86400000
     refreshTokenExpiration: 86400000
   email:
