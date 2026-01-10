@@ -210,7 +210,7 @@ class RecordingService(
     }
 
     private fun RecordingEntity.File.filesMatch(metaData: FileMetadata): Boolean {
-        return this.sizeBytes >= metaData.sizeBytes && this.contentType.mime == metaData.contentType
+        return this.sizeBytes <= metaData.sizeBytes && this.contentType.mime == metaData.contentType
     }
 
     private fun updateUploadStatus(
