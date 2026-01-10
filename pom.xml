@@ -59,6 +59,9 @@
         <skipTests>false</skipTests>
         <skipITs>${skipTests}</skipITs>
         <skipUTs>${skipTests}</skipUTs>
+
+        <!-- S3 -->
+        <aws.version>2.40.8</aws.version>
 	</properties>
 	<dependencies>
 		<dependency>
@@ -228,6 +231,14 @@
             <artifactId>passay</artifactId>
             <version>${passay.version}</version>
         </dependency>
+
+        <!-- https://mvnrepository.com/artifact/software.amazon.awssdk/s3 -->
+		<dependency>
+			<groupId>software.amazon.awssdk</groupId>
+			<artifactId>s3</artifactId>
+			<version>${aws.version}</version>
+			<scope>compile</scope>
+		</dependency>
 	</dependencies>
 
 	<build>
