@@ -1,0 +1,223 @@
+package com.openearable.api.recording.application.service
+
+import arrow.core.Either
+import arrow.core.flatMap
+import arrow.core.left
+import arrow.core.right
+import com.openearable.api.common.model.error.ResourceError
+import com.openearable.api.common.model.util.IdGenerator
+import com.openearable.api.project.interfaces.out.ProjectRepository
+import com.openearable.api.recording.interfaces.out.RecordingRepository
+import com.openearable.api.recording.model.dto.SensorPresigned
+import com.openearable.api.recording.model.entity.RecordingEntity
+import com.openearable.api.recording.model.http.RecordingDto
+import com.openearable.api.recording.model.http.UploadRecordingRequest
+import com.openearable.api.recording.model.http.UploadRecordingResponse
+import com.openearable.api.recording.model.mapper.RecordingMapper
+import com.openearable.api.storage.interfaces.out.StorageClient
+import com.openearable.api.storage.model.dto.FileMetadata
+import com.openearable.api.storage.model.dto.PresignedPut
+import com.openearable.api.storage.model.utils.S3KeyFactory
+import mu.KotlinLogging
+import org.springframework.stereotype.Service
+
+private val logger = KotlinLogging.logger {}
+
+@Service
+class RecordingService(
+    private val storageClient: StorageClient,
+    private val recordingRepository: RecordingRepository,
+    private val projectRepository: ProjectRepository,
+) {
+    fun uploadRecording(
+        request: UploadRecordingRequest,
+        userId: String,
+    ): Either<ResourceError, UploadRecordingResponse> {
+        return Either.catch {
+                if (request.projectId != null) {
+                    val projectOptional = projectRepository.findById(request.projectId)
+                    if (projectOptional.isPresent) {
+                        val project = projectOptional.get()
+                        if (
+                            recordingRepository.existsByNameAndProjectId(
+                                request.name,
+                                request.projectId,
+                            )
+                        ) {
+                            return@catch ResourceError.ConflictError(
+                                    request.name,
+                                    "Recording with name",
+                                    "for project with projectId: ${request.projectId}",
+                                )
+                                .left()
+                        }
+                        val recordingId = IdGenerator.generateId("rcd")
+                        project.recordingIds += recordingId
+                        projectRepository.save(project)
+                        createDatabaseHolder(request, userId, recordingId).right()
+                    } else {
+                        return@catch ResourceError.NotFoundError(
+                                request.projectId,
+                                "Project with projectId",
+                            )
+                            .left()
+                    }
+                } else {
+                    if (recordingRepository.existsByNameAndUserIdAndProjectIdIsNull(request.name, userId)) {
+                        return@catch ResourceError.ConflictError(
+                                request.name,
+                                "Recording with name",
+                                "for user with userId: $userId",
+                            )
+                            .left()
+                    }
+                    createDatabaseHolder(request, userId).right()
+                }
+            }
+            .onLeft {
+                logger.error {
+                    "An unexpected error occurred: ${it.message}, and the stackTrace is: ${it.stackTraceToString()}"
+                }
+            }
+            .mapLeft { ResourceError.InternalError() }
+            .flatMap { it }
+    }
+
+    fun completeUpload(recordingId: String, userId: String): Either<ResourceError, RecordingDto> {
+        return Either.catch {
+                val recordingOptional = recordingRepository.findById(recordingId)
+                if (recordingOptional.isPresent) {
+                    val recording = recordingOptional.get()
+                    if (recording.userId != userId) {
+                        return@catch ResourceError.NotAllowedError().left()
+                    }
+
+                    if (!validateVideo(recording.video)) {
+                        return@catch ResourceError.BadRequestError(
+                                "Uploaded video does not match the declared metadata"
+                            )
+                            .left()
+                    }
+
+                    recording.sensors.forEach { sensor ->
+                        if (!validateSensor(sensor)) {
+                            return@catch ResourceError.BadRequestError(
+                                    "Uploaded sensor with sensorId: ${sensor.sensorId} does not match the declared metadata"
+                                )
+                                .left()
+                        }
+                    }
+
+                    val updatedRecording =
+                        updateUploadStatus(recording, RecordingEntity.UploadStatus.COMPLETED)
+
+                    val thumbnailUrl =
+                        updatedRecording.thumbnailKey?.let { storageClient.generateGetUrl(it) }
+                    RecordingMapper.mapEntityToDto(updatedRecording, thumbnailUrl).right()
+                } else {
+                    return@catch ResourceError.NotFoundError(
+                            recordingId,
+                            "Recording with recordingId",
+                        )
+                        .left()
+                }
+            }
+            .onLeft {
+                logger.error {
+                    "An unexpected error occurred: ${it.message}, and the stackTrace is: ${it.stackTraceToString()}"
+                }
+            }
+            .mapLeft { ResourceError.InternalError() }
+            .flatMap { it }
+    }
+
+    private fun createDatabaseHolder(
+        request: UploadRecordingRequest,
+        userId: String,
+        recordingId: String = IdGenerator.generateId("rcd"),
+    ): UploadRecordingResponse {
+        val sensorsPresigned = request.sensors.map { signSensor(userId, recordingId, it) }
+
+        val videoPresigned = signVideo(userId, recordingId, request.video)
+        val thumbnailPresigned =
+            request.thumbnailContent?.let { signThumbnail(userId, recordingId, it) }
+
+        val sensorEntities = sensorsPresigned.map { RecordingMapper.mapSensorPresignedToEntity(it) }
+
+        val recordingEntity =
+            RecordingMapper.mapRequestToEntity(
+                request = request,
+                videoKey = videoPresigned.key,
+                sensors = sensorEntities,
+                userId = userId,
+                recordingId = recordingId,
+                thumbnailKey = thumbnailPresigned?.key,
+            )
+        recordingRepository.save(recordingEntity)
+
+        val sensorResponses = sensorsPresigned.map { RecordingMapper.mapToSensorResponse(it) }
+        val response =
+            RecordingMapper.mapEntityToUploadResponse(
+                entity = recordingEntity,
+                videoPresigned = videoPresigned,
+                sensors = sensorResponses,
+                thumbnailPresigned = thumbnailPresigned,
+            )
+        return response
+    }
+
+    private fun signSensor(
+        userId: String,
+        recordingId: String,
+        sensor: UploadRecordingRequest.SensorRequest,
+    ): SensorPresigned {
+        val key = S3KeyFactory.sensorKey(userId, recordingId, sensor.file.filename)
+        val presignedPut = storageClient.generatePutUrl(key, sensor.file.contentType)
+        return RecordingMapper.mapSensorRequestToPresigned(
+            request = sensor,
+            presignedPut = presignedPut,
+        )
+    }
+
+    private fun signVideo(
+        userId: String,
+        recordingId: String,
+        file: UploadRecordingRequest.FileRequest,
+    ): PresignedPut {
+        val videoKey = S3KeyFactory.videoKey(userId, recordingId, file.filename)
+
+        return storageClient.generatePutUrl(videoKey, file.contentType)
+    }
+
+    private fun signThumbnail(
+        userId: String,
+        recordingId: String,
+        thumbnailType: RecordingEntity.ContentType,
+    ): PresignedPut {
+        val thumbnailKey = S3KeyFactory.videoKey(userId, recordingId, "thumbnail")
+
+        return storageClient.generatePutUrl(thumbnailKey, thumbnailType)
+    }
+
+    private fun validateVideo(video: RecordingEntity.File): Boolean {
+        val videoResult = storageClient.getFileMetadata(video.key) ?: return false
+        return video.filesMatch(videoResult)
+    }
+
+    private fun validateSensor(sensor: RecordingEntity.Sensor): Boolean {
+        val sensorMeta = storageClient.getFileMetadata(sensor.file.key) ?: return false
+        return sensor.file.filesMatch(sensorMeta)
+    }
+
+    private fun RecordingEntity.File.filesMatch(metaData: FileMetadata): Boolean {
+        return this.sizeBytes <= metaData.sizeBytes && this.contentType.mime == metaData.contentType
+    }
+
+    private fun updateUploadStatus(
+        entity: RecordingEntity,
+        status: RecordingEntity.UploadStatus,
+    ): RecordingEntity {
+        entity.uploadStatus = status
+        return recordingRepository.save(entity)
+    }
+}

@@ -13,6 +13,14 @@ spring:
       host: localhost
       port: 6379
 
+aws:
+  region: eu-central-1
+  s3:
+    bucketName: open-earable-storage
+    access-key: AKIA5FBMICDUTR6L2OHD
+    secret-key: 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
+    expiration: PT10M   # 10 minutes
+
 auth:
   exclude:
     patterns: >
