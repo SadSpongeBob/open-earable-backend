@@ -37,7 +37,8 @@ auth:
     patterns: >
       /api/auth/register,
       /api/auth/authentication,
-      /api/auth/refresh
+      /api/auth/refresh,
+      /api/auth/*/reset-password
   cors:
     urls: >
       http://localhost:8081
