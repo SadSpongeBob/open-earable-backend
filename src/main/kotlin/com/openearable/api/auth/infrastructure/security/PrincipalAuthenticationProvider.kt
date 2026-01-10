@@ -1,4 +1,4 @@
-package com.openearable.api.auth.interfaces.`in`
+package com.openearable.api.auth.infrastructure.security
 
 import com.openearable.api.auth.application.service.AuthUserDetailsService
 import org.springframework.security.authentication.AuthenticationProvider
@@ -31,4 +31,3 @@ class PrincipalAuthenticationProvider(
         return UsernamePasswordAuthenticationToken::class.java.isAssignableFrom(authentication)
     }
 }
-
