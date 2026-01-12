@@ -2,7 +2,7 @@ name: Deploy to Digital Ocean
 
 on:
   workflow_run:
-    workflows: ["Pull Docker Image"]
+    workflows: ["Build and Push Docker Image"]
     branches: [main]
     types:
       - completed
