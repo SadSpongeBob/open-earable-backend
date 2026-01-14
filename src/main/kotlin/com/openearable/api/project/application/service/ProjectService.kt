@@ -8,8 +8,11 @@ import com.openearable.api.common.model.error.ResourceError
 import com.openearable.api.project.interfaces.out.ProjectRepository
 import com.openearable.api.project.model.http.CreateProjectRequest
 import com.openearable.api.project.model.http.ProjectDto
+import com.openearable.api.project.model.http.ProjectMetadata
 import com.openearable.api.project.model.mapper.ProjectMapper
 import com.openearable.api.recording.interfaces.out.RecordingRepository
+import com.openearable.api.recording.model.http.RecordingDto
+import com.openearable.api.recording.model.mapper.RecordingMapper
 import com.openearable.api.storage.interfaces.out.StorageClient
 import mu.KotlinLogging
 import org.springframework.stereotype.Service
@@ -49,7 +52,50 @@ class ProjectService(
             .flatMap { it }
     }
 
+    fun getAllProjects(userId: String): Either<ResourceError, List<ProjectMetadata>> {
+        return Either.catch {
+                val projects = projectRepository.findAllByUserId(userId)
+                projects.map { project -> ProjectMapper.mapEntityToMeta(project) }.right()
+            }
+            .onLeft {
+                logger.error {
+                    "An unexpected error occurred: ${it.message}, and the stackTrace is: ${it.stackTraceToString()}"
+                }
+            }
+            .mapLeft { ResourceError.InternalError() }
+            .flatMap { it }
+    }
+
+    fun getProject(projectId: String): Either<ResourceError, ProjectDto> {
+        return Either.catch {
+                val projectOptional = projectRepository.findById(projectId)
+                if (projectOptional.isPresent) {
+                    val project = projectOptional.get()
+                    val recordings = getAllRecordings(project.recordingIds)
+                    ProjectMapper.mapEntityToDto(project, recordings).right()
+                } else {
+                    return@catch ResourceError.NotFoundError(projectId, "Project with projectId")
+                        .left()
+                }
+            }
+            .onLeft {
+                logger.error {
+                    "An unexpected error occurred: ${it.message}, and the stackTrace is: ${it.stackTraceToString()}"
+                }
+            }
+            .mapLeft { ResourceError.InternalError() }
+            .flatMap { it }
+    }
+
     private fun existsByNameAndUserId(name: String, userId: String): Boolean {
         return projectRepository.findAllByUserId(userId).find { it.projectName == name } != null
+    }
+
+    private fun getAllRecordings(recordingIds: List<String>): List<RecordingDto> {
+        val recordings = recordingRepository.findAllById(recordingIds)
+        return recordings.map { recording ->
+            val thumbnailUrl = recording.thumbnailKey?.let { storageClient.generateGetUrl(it) }
+            RecordingMapper.mapEntityToDto(recording, thumbnailUrl)
+        }
     }
 }
