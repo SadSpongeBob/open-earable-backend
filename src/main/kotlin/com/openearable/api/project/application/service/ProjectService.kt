@@ -6,9 +6,11 @@ import arrow.core.left
 import arrow.core.right
 import com.openearable.api.common.model.error.ResourceError
 import com.openearable.api.project.interfaces.out.ProjectRepository
+import com.openearable.api.project.model.entity.ProjectEntity
 import com.openearable.api.project.model.http.CreateProjectRequest
 import com.openearable.api.project.model.http.ProjectDto
 import com.openearable.api.project.model.http.ProjectMetadata
+import com.openearable.api.project.model.http.UpdateProjectRequest
 import com.openearable.api.project.model.mapper.ProjectMapper
 import com.openearable.api.recording.interfaces.out.RecordingRepository
 import com.openearable.api.recording.model.http.RecordingDto
@@ -87,6 +89,38 @@ class ProjectService(
             .flatMap { it }
     }
 
+    fun updateProject(
+        projectId: String,
+        request: UpdateProjectRequest,
+        userId: String,
+    ): Either<ResourceError, ProjectMetadata> {
+        return Either.catch {
+                val projectOptional = projectRepository.findById(projectId)
+                if (projectOptional.isPresent) {
+                    val project = projectOptional.get()
+                    if (!project.hasWriteAccess(userId)) {
+                        return@catch ResourceError.NotAllowedError(
+                                "User doesn't have the required role to do that"
+                            )
+                            .left()
+                    }
+                    val updatedEntity = ProjectMapper.updateProject(project, request)
+                    projectRepository.save(updatedEntity)
+                    ProjectMapper.mapEntityToMeta(updatedEntity).right()
+                } else {
+                    return@catch ResourceError.NotFoundError(projectId, "Project with projectId")
+                        .left()
+                }
+            }
+            .onLeft {
+                logger.error {
+                    "An unexpected error occurred: ${it.message}, and the stackTrace is: ${it.stackTraceToString()}"
+                }
+            }
+            .mapLeft { ResourceError.InternalError() }
+            .flatMap { it }
+    }
+
     private fun existsByNameAndUserId(name: String, userId: String): Boolean {
         return projectRepository.findAllByUserId(userId).find { it.projectName == name } != null
     }
@@ -97,5 +131,10 @@ class ProjectService(
             val thumbnailUrl = recording.thumbnailKey?.let { storageClient.generateGetUrl(it) }
             RecordingMapper.mapEntityToDto(recording, thumbnailUrl)
         }
+    }
+
+    private fun ProjectEntity.hasWriteAccess(userId: String): Boolean {
+        val user = this.users.find { it.userId == userId }
+        return user != null && user.role != ProjectEntity.ProjectRole.VIEWER
     }
 }

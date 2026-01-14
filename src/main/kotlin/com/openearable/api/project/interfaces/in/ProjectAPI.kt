@@ -4,12 +4,14 @@ import com.openearable.api.auth.application.service.AuthenticationService
 import com.openearable.api.common.model.http.RestResponse
 import com.openearable.api.project.application.service.ProjectService
 import com.openearable.api.project.model.http.CreateProjectRequest
+import com.openearable.api.project.model.http.UpdateProjectRequest
 import jakarta.validation.Valid
 import org.springframework.http.MediaType
 import org.springframework.security.core.Authentication
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
@@ -43,6 +45,18 @@ class ProjectAPI(
     fun getProject(@PathVariable("projectId", required = true) projectId: String): RestResponse {
         return projectService
             .getProject(projectId)
+            .fold(ifLeft = { RestResponse.ko(it) }, ifRight = { RestResponse.ok(it) })
+    }
+
+    @PutMapping("/{projectId}")
+    fun updateProject(
+        @PathVariable("projectId", required = true) projectId: String,
+        @RequestBody(required = true) @Valid request: UpdateProjectRequest,
+        authentication: Authentication,
+    ): RestResponse {
+        val userId = authenticationService.extractUserIdFromAuth(authentication)
+        return projectService
+            .updateProject(projectId, request, userId)
             .fold(ifLeft = { RestResponse.ko(it) }, ifRight = { RestResponse.ok(it) })
     }
 }
