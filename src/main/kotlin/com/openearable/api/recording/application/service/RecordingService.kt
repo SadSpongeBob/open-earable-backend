@@ -11,6 +11,7 @@ import com.openearable.api.project.model.entity.ProjectEntity
 import com.openearable.api.recording.interfaces.out.RecordingRepository
 import com.openearable.api.recording.model.dto.SensorPresigned
 import com.openearable.api.recording.model.entity.RecordingEntity
+import com.openearable.api.recording.model.http.DuplicateRecordingRequest
 import com.openearable.api.recording.model.http.GetRecordingResponse
 import com.openearable.api.recording.model.http.RecordingDto
 import com.openearable.api.recording.model.http.UploadRecordingRequest
@@ -171,6 +172,56 @@ class RecordingService(
         }.mapLeft { ResourceError.InternalError() }.flatMap { it }
     }
 
+    fun duplicateRecordings(
+        request: DuplicateRecordingRequest, userId: String
+    ): Either<ResourceError, List<RecordingDto>> {
+        return Either.catch {
+            val recordings = recordingRepository.findAllById(request.recordingIds)
+            val projectId = request.projectId
+            if (projectId != null) {
+                val projectOptional = projectRepository.findById(projectId)
+                if (projectOptional.isPresent) {
+                    val project = projectOptional.get()
+                    if (!project.userHasWriteAccess(userId)) {
+                        return@catch ResourceError.NotAllowedError().left()
+                    }
+
+                    val recordingsFiltered =
+                        recordings.filter { it.projectId == projectId && it.uploadStatus == RecordingEntity.UploadStatus.COMPLETED }
+
+                    val updatedRecordings = recordingsFiltered.map { recording ->
+                        duplicateRecording(recording, userId)
+                    }
+                    project.recordingIds = project.recordingIds.plus(updatedRecordings.map { it.recordingId })
+                    recordingRepository.saveAll(updatedRecordings)
+                    projectRepository.save(project)
+                    updatedRecordings.map { recordingEntity ->
+                        val thumbnailUrl =
+                            recordingEntity.thumbnailKey?.let { key -> storageClient.generateGetUrl(key) }
+                        RecordingMapper.mapEntityToDto(recordingEntity, thumbnailUrl)
+                    }.right()
+                } else {
+                    return@catch ResourceError.NotFoundError(projectId, "Project with projectId").left()
+                }
+            } else {
+                val recordingsFiltered =
+                    recordings.filter { it.projectId == null && it.uploadStatus == RecordingEntity.UploadStatus.COMPLETED }
+                val updatedRecordings = recordingsFiltered.map { recording ->
+                    duplicateRecording(recording, userId)
+                }
+                recordingRepository.saveAll(updatedRecordings)
+                updatedRecordings.map { recordingEntity ->
+                    val thumbnailUrl = recordingEntity.thumbnailKey?.let { key -> storageClient.generateGetUrl(key) }
+                    RecordingMapper.mapEntityToDto(recordingEntity, thumbnailUrl)
+                }.right()
+            }
+        }.onLeft {
+            logger.error {
+                "An unexpected error occurred: ${it.message}, and the stackTrace is: ${it.stackTraceToString()}"
+            }
+        }.mapLeft { ResourceError.InternalError() }.flatMap { it }
+    }
+
     private fun createDatabaseHolder(
         request: UploadRecordingRequest,
         userId: String,
@@ -261,8 +312,40 @@ class RecordingService(
         return recordingRepository.save(entity)
     }
 
-    private fun ProjectEntity.userHasAccess(userId: String): Boolean {
+    /**
+     * Duplicates a recording by copying its underlying S3 objects (video, sensors, thumbnail)
+     * and returning a new RecordingEntity with new ids/keys.
+     */
+    private fun duplicateRecording(recording: RecordingEntity, userId: String): RecordingEntity {
+        val recordingId = IdGenerator.generateId("rcd")
+
+        val videoKey = S3KeyFactory.videoKey(userId, recordingId, recording.video.filename)
+        storageClient.copyFile(recording.video.key, videoKey)
+        val video = recording.video.copy(key = videoKey)
+
+        val sensors = recording.sensors.map { sensor ->
+            val sensorId = IdGenerator.generateId("sns")
+            val sensorKey = S3KeyFactory.sensorKey(userId, recordingId, sensor.file.filename)
+            storageClient.copyFile(sensor.file.key, sensorKey)
+            val sensorFile = sensor.file.copy(key = sensorKey)
+            sensor.copy(sensorId = sensorId, file = sensorFile)
+        }
+
+        val thumbnailKey = recording.thumbnailKey?.let { oldKey ->
+            val newKey = S3KeyFactory.videoKey(userId, recordingId, "thumbnail")
+            storageClient.copyFile(oldKey, newKey)
+            newKey
+        }
+
+        return recording.copy(recordingId = recordingId, sensors = sensors, video = video, thumbnailKey = thumbnailKey)
+    }
+
     private fun ProjectEntity.userHasViewAccess(userId: String): Boolean {
         return this.users.find { it.userId == userId } != null
+    }
+
+    private fun ProjectEntity.userHasWriteAccess(userId: String): Boolean {
+        val user = this.users.find { it.userId == userId }
+        return user != null && user.role != ProjectEntity.ProjectRole.VIEWER
     }
 }
