@@ -3,6 +3,7 @@ package com.openearable.api.recording.interfaces.`in`
 import com.openearable.api.auth.application.service.AuthenticationService
 import com.openearable.api.common.model.http.RestResponse
 import com.openearable.api.recording.application.service.RecordingService
+import com.openearable.api.recording.model.http.DuplicateRecordingRequest
 import com.openearable.api.recording.model.http.UploadRecordingRequest
 import jakarta.validation.Valid
 import org.springframework.http.MediaType
@@ -50,5 +51,14 @@ class RecordingAPI(
         val userId = authenticationService.extractUserIdFromAuth(authentication)
         return recordingService.getRecording(recordingId, userId)
             .fold(ifLeft = { RestResponse.ko(it) }, ifRight = { RestResponse.ok(it) })
+    }
+
+    @PostMapping("/duplicate", consumes = [MediaType.APPLICATION_JSON_VALUE])
+    fun duplicateRecordings(
+        @RequestBody(required = true) @Valid request: DuplicateRecordingRequest, authentication: Authentication
+    ): RestResponse {
+        val userId = authenticationService.extractUserIdFromAuth(authentication)
+        return recordingService.duplicateRecordings(request, userId)
+            .fold(ifLeft = { RestResponse.ko(it) }, ifRight = { RestResponse.created(it) })
     }
 }
