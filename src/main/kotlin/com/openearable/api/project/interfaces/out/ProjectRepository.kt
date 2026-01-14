@@ -17,7 +17,7 @@ interface ProjectRepository : ElasticsearchRepository<ProjectEntity, String> {
               "path": "users",
               "query": {
                 "term": {
-                  "users.userId": "?0"
+                  "users.userId": ?0
                 }
               }
             }
