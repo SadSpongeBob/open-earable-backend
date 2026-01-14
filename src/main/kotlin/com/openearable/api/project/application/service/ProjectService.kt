@@ -156,6 +156,45 @@ class ProjectService(
             .flatMap { it }
     }
 
+    fun deleteProject(projectId: String, userId: String): Either<ResourceError, Unit> {
+        return Either.catch {
+                val projectOptional = projectRepository.findById(projectId)
+                if (projectOptional.isPresent) {
+                    val project = projectOptional.get()
+                    if (project.ownerId != userId) {
+                        return@catch ResourceError.NotAllowedError(
+                                "Only owners can delete projects"
+                            )
+                            .left()
+                    }
+
+                    val recordings = recordingRepository.findAllById(project.recordingIds)
+
+                    recordings.forEach { recording ->
+                        storageClient.deleteFile(recording.video.key)
+                        recording.thumbnailKey?.let { storageClient.deleteFile(it) }
+
+                        recording.sensors.forEach { sensor ->
+                            storageClient.deleteFile(sensor.file.key)
+                        }
+                    }
+
+                    recordingRepository.deleteAll(recordings)
+                    projectRepository.delete(project).right()
+                } else {
+                    return@catch ResourceError.NotFoundError(projectId, "Project with projectId")
+                        .left()
+                }
+            }
+            .onLeft {
+                logger.error {
+                    "An unexpected error occurred: ${it.message}, and the stackTrace is: ${it.stackTraceToString()}"
+                }
+            }
+            .mapLeft { ResourceError.InternalError() }
+            .flatMap { it }
+    }
+
     private fun existsByNameAndUserId(name: String, userId: String): Boolean {
         return projectRepository.findAllByUserId(userId).find { it.projectName == name } != null
     }

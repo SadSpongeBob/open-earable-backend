@@ -8,6 +8,7 @@ import com.openearable.api.project.model.http.UpdateProjectRequest
 import jakarta.validation.Valid
 import org.springframework.http.MediaType
 import org.springframework.security.core.Authentication
+import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
@@ -67,5 +68,16 @@ class ProjectAPI(
         return projectService
             .getProjectUsers(projectId)
             .fold(ifLeft = { RestResponse.ko(it) }, ifRight = { RestResponse.ok(it) })
+    }
+
+    @DeleteMapping("/{projectId}/delete")
+    fun deleteProject(
+        @PathVariable("projectId", required = true) projectId: String,
+        authentication: Authentication,
+    ): RestResponse {
+        val userId = authenticationService.extractUserIdFromAuth(authentication)
+        return projectService
+            .deleteProject(projectId, userId)
+            .fold(ifLeft = { RestResponse.ko(it) }, ifRight = { RestResponse.deleted(it) })
     }
 }
