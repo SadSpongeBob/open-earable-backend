@@ -152,7 +152,7 @@ class RecordingService(
                     }
                 }
 
-                val videoUrl = storageClient.generateGetUrl(recording.recordingId)
+                val videoUrl = storageClient.generateGetUrl(recording.video.key)
 
                 val sensors = recording.sensors.map {
                     val sensorUrl = storageClient.generateGetUrl(it.file.key)
