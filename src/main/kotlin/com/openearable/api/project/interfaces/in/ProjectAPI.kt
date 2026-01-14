@@ -48,7 +48,7 @@ class ProjectAPI(
             .fold(ifLeft = { RestResponse.ko(it) }, ifRight = { RestResponse.ok(it) })
     }
 
-    @PutMapping("/{projectId}")
+    @PutMapping("/{projectId}", consumes = [MediaType.APPLICATION_JSON_VALUE])
     fun updateProject(
         @PathVariable("projectId", required = true) projectId: String,
         @RequestBody(required = true) @Valid request: UpdateProjectRequest,
