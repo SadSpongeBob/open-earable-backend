@@ -59,4 +59,13 @@ class ProjectAPI(
             .updateProject(projectId, request, userId)
             .fold(ifLeft = { RestResponse.ko(it) }, ifRight = { RestResponse.ok(it) })
     }
+
+    @GetMapping("/{projectId}/user")
+    fun getProjectUsers(
+        @PathVariable("projectId", required = true) projectId: String
+    ): RestResponse {
+        return projectService
+            .getProjectUsers(projectId)
+            .fold(ifLeft = { RestResponse.ko(it) }, ifRight = { RestResponse.ok(it) })
+    }
 }

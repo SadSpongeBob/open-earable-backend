@@ -10,12 +10,15 @@ import com.openearable.api.project.model.entity.ProjectEntity
 import com.openearable.api.project.model.http.CreateProjectRequest
 import com.openearable.api.project.model.http.ProjectDto
 import com.openearable.api.project.model.http.ProjectMetadata
+import com.openearable.api.project.model.http.ProjectUserDto
 import com.openearable.api.project.model.http.UpdateProjectRequest
 import com.openearable.api.project.model.mapper.ProjectMapper
 import com.openearable.api.recording.interfaces.out.RecordingRepository
 import com.openearable.api.recording.model.http.RecordingDto
 import com.openearable.api.recording.model.mapper.RecordingMapper
 import com.openearable.api.storage.interfaces.out.StorageClient
+import com.openearable.api.user.interfaces.out.UserRepository
+import kotlin.jvm.optionals.getOrNull
 import mu.KotlinLogging
 import org.springframework.stereotype.Service
 
@@ -26,6 +29,7 @@ class ProjectService(
     private val projectRepository: ProjectRepository,
     private val recordingRepository: RecordingRepository,
     private val storageClient: StorageClient,
+    private val userRepository: UserRepository,
 ) {
     fun createProject(
         request: CreateProjectRequest,
@@ -107,6 +111,37 @@ class ProjectService(
                     val updatedEntity = ProjectMapper.updateProject(project, request)
                     projectRepository.save(updatedEntity)
                     ProjectMapper.mapEntityToMeta(updatedEntity).right()
+                } else {
+                    return@catch ResourceError.NotFoundError(projectId, "Project with projectId")
+                        .left()
+                }
+            }
+            .onLeft {
+                logger.error {
+                    "An unexpected error occurred: ${it.message}, and the stackTrace is: ${it.stackTraceToString()}"
+                }
+            }
+            .mapLeft { ResourceError.InternalError() }
+            .flatMap { it }
+    }
+
+    fun getProjectUsers(projectId: String): Either<ResourceError, List<ProjectUserDto>> {
+        return Either.catch {
+                val projectOptional = projectRepository.findById(projectId)
+                if (projectOptional.isPresent) {
+                    val project = projectOptional.get()
+                    project.users
+                        .mapNotNull { projectUser ->
+                            val user =
+                                userRepository.findById(projectUser.userId).getOrNull()
+                                    ?: return@mapNotNull null
+
+                            val thumbnailUrl =
+                                user.pictureKey?.let { storageClient.generateGetUrl(it) }
+
+                            ProjectMapper.mapUserToProjectUser(user, thumbnailUrl, projectUser.role)
+                        }
+                        .right()
                 } else {
                     return@catch ResourceError.NotFoundError(projectId, "Project with projectId")
                         .left()
