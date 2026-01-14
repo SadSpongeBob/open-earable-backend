@@ -144,7 +144,7 @@ class RecordingService(
                         IllegalStateException("Recording has invalid projectId: $projectId")
                     }
 
-                    if (!project.userHasAccess(userId)) {
+                    if (!project.userHasViewAccess(userId)) {
                         return@catch ResourceError.NotAllowedError(
                             "User doesn't have the required role to view this recording"
                         ).left()
@@ -262,6 +262,7 @@ class RecordingService(
     }
 
     private fun ProjectEntity.userHasAccess(userId: String): Boolean {
+    private fun ProjectEntity.userHasViewAccess(userId: String): Boolean {
         return this.users.find { it.userId == userId } != null
     }
 }
