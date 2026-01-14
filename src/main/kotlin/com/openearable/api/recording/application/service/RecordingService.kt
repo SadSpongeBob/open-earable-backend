@@ -7,9 +7,11 @@ import arrow.core.right
 import com.openearable.api.common.model.error.ResourceError
 import com.openearable.api.common.model.util.IdGenerator
 import com.openearable.api.project.interfaces.out.ProjectRepository
+import com.openearable.api.project.model.entity.ProjectEntity
 import com.openearable.api.recording.interfaces.out.RecordingRepository
 import com.openearable.api.recording.model.dto.SensorPresigned
 import com.openearable.api.recording.model.entity.RecordingEntity
+import com.openearable.api.recording.model.http.GetRecordingResponse
 import com.openearable.api.recording.model.http.RecordingDto
 import com.openearable.api.recording.model.http.UploadRecordingRequest
 import com.openearable.api.recording.model.http.UploadRecordingResponse
@@ -131,6 +133,44 @@ class RecordingService(
             .flatMap { it }
     }
 
+    fun getRecording(recordingId: String, userId: String): Either<ResourceError, GetRecordingResponse> {
+        return Either.catch {
+            val recordingOptional = recordingRepository.findById(recordingId)
+            if (recordingOptional.isPresent) {
+                val recording = recordingOptional.get()
+                val projectId = recording.projectId
+                if (projectId != null) {
+                    val project = projectRepository.findById(projectId).orElseThrow {
+                        IllegalStateException("Recording has invalid projectId: $projectId")
+                    }
+
+                    if (!project.userHasAccess(userId)) {
+                        return@catch ResourceError.NotAllowedError(
+                            "User doesn't have the required role to view this recording"
+                        ).left()
+                    }
+                }
+
+                val videoUrl = storageClient.generateGetUrl(recording.recordingId)
+
+                val sensors = recording.sensors.map {
+                    val sensorUrl = storageClient.generateGetUrl(it.file.key)
+                    RecordingMapper.mapSensorToGetSensorResponse(it, sensorUrl)
+                }
+                RecordingMapper.mapToGetRecordingResponse(recording, videoUrl, sensors).right()
+            } else {
+                return@catch ResourceError.NotFoundError(
+                    recordingId,
+                    "Recording with recordingId",
+                ).left()
+            }
+        }.onLeft {
+            logger.error {
+                "An unexpected error occurred: ${it.message}, and the stackTrace is: ${it.stackTraceToString()}"
+            }
+        }.mapLeft { ResourceError.InternalError() }.flatMap { it }
+    }
+
     private fun createDatabaseHolder(
         request: UploadRecordingRequest,
         userId: String,
@@ -219,5 +259,9 @@ class RecordingService(
     ): RecordingEntity {
         entity.uploadStatus = status
         return recordingRepository.save(entity)
+    }
+
+    private fun ProjectEntity.userHasAccess(userId: String): Boolean {
+        return this.users.find { it.userId == userId } != null
     }
 }

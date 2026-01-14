@@ -7,6 +7,7 @@ import com.openearable.api.recording.model.http.UploadRecordingRequest
 import jakarta.validation.Valid
 import org.springframework.http.MediaType
 import org.springframework.security.core.Authentication
+import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.PutMapping
@@ -39,6 +40,15 @@ class RecordingAPI(
         val userId = authenticationService.extractUserIdFromAuth(authentication)
         return recordingService
             .completeUpload(recordingId, userId)
+            .fold(ifLeft = { RestResponse.ko(it) }, ifRight = { RestResponse.ok(it) })
+    }
+
+    @GetMapping("/{recordingId}")
+    fun getRecording(
+        @PathVariable("recordingId", required = true) recordingId: String, authentication: Authentication
+    ): RestResponse {
+        val userId = authenticationService.extractUserIdFromAuth(authentication)
+        return recordingService.getRecording(recordingId, userId)
             .fold(ifLeft = { RestResponse.ko(it) }, ifRight = { RestResponse.ok(it) })
     }
 }
