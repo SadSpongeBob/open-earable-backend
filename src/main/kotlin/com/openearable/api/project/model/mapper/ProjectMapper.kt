@@ -1,0 +1,43 @@
+package com.openearable.api.project.model.mapper
+
+import com.openearable.api.project.model.entity.ProjectEntity
+import com.openearable.api.project.model.http.CreateProjectRequest
+import com.openearable.api.project.model.http.ProjectDto
+import com.openearable.api.project.model.http.ProjectMetadata
+import com.openearable.api.project.model.http.UpdateProjectRequest
+import com.openearable.api.recording.model.http.RecordingDto
+
+object ProjectMapper {
+    fun mapCreateRequestToEntity(request: CreateProjectRequest, userId: String): ProjectEntity =
+        ProjectEntity(
+            projectName = request.name,
+            users =
+                listOf(
+                    ProjectEntity.ProjectUser(
+                        userId = userId,
+                        role = ProjectEntity.ProjectRole.OWNER,
+                    )
+                ),
+            ownerId = userId,
+        )
+
+    fun updateProject(entity: ProjectEntity, request: UpdateProjectRequest): ProjectEntity =
+        entity.copy(projectName = request.name)
+
+    fun mapEntityToMeta(entity: ProjectEntity): ProjectMetadata =
+        ProjectMetadata(
+            projectId = entity.projectId,
+            name = entity.projectName,
+            recordingAmount = entity.recordingIds.size,
+            userAmount = entity.users.size,
+        )
+
+    fun mapEntityToDto(entity: ProjectEntity, recordings: List<RecordingDto>): ProjectDto =
+        ProjectDto(
+            projectId = entity.projectId,
+            name = entity.projectName,
+            userIds = entity.users.map { it.userId },
+            ownerId = entity.ownerId,
+            recordings = recordings,
+        )
+}
