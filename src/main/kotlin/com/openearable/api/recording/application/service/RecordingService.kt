@@ -7,6 +7,7 @@ import arrow.core.right
 import com.openearable.api.common.model.error.ResourceError
 import com.openearable.api.common.model.util.IdGenerator
 import com.openearable.api.project.interfaces.out.ProjectRepository
+import com.openearable.api.project.model.entity.ProjectEntity
 import com.openearable.api.recording.interfaces.out.RecordingRepository
 import com.openearable.api.recording.model.dto.SensorPresigned
 import com.openearable.api.recording.model.entity.RecordingEntity
@@ -141,8 +142,14 @@ class RecordingService(
                         return@catch ResourceError.NotAllowedError().left()
                     }
 
+                    val projectId = recording.projectId
+                    if (projectId != null) {
+                        if (!userHasProjectWriteAccess(projectId, userId)) {
+                            return@catch ResourceError.NotAllowedError().left()
+                        }
+                    }
+
                     if (request.name != recording.name) {
-                        val projectId = recording.projectId
                         val nameExists = if (projectId != null) {
                             recordingRepository.existsByNameAndProjectIdAndRecordingIdNot(
                                 request.name,
@@ -216,6 +223,13 @@ class RecordingService(
 
                     if (recording.userId != userId) {
                         return@catch ResourceError.NotAllowedError().left()
+                    }
+
+                    val projectId = recording.projectId
+                    if (projectId != null) {
+                        if (!userHasProjectWriteAccess(projectId, userId)) {
+                            return@catch ResourceError.NotAllowedError().left()
+                        }
                     }
 
                     recordingRepository.deleteById(recordingId)
@@ -325,5 +339,13 @@ class RecordingService(
     ): RecordingEntity {
         entity.uploadStatus = status
         return recordingRepository.save(entity)
+    }
+
+    private fun userHasProjectWriteAccess(projectId: String, userId: String): Boolean {
+        val project = projectRepository.findById(projectId).orElseThrow {
+            IllegalStateException("Recording has invalid projectId: $projectId")
+        }
+        val user = project.users.find { it.userId == userId }
+        return user != null && user.role != ProjectEntity.ProjectRole.VIEWER
     }
 }
