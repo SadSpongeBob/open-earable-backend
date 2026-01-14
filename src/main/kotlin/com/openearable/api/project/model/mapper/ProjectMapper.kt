@@ -4,8 +4,10 @@ import com.openearable.api.project.model.entity.ProjectEntity
 import com.openearable.api.project.model.http.CreateProjectRequest
 import com.openearable.api.project.model.http.ProjectDto
 import com.openearable.api.project.model.http.ProjectMetadata
+import com.openearable.api.project.model.http.ProjectUserDto
 import com.openearable.api.project.model.http.UpdateProjectRequest
 import com.openearable.api.recording.model.http.RecordingDto
+import com.openearable.api.user.model.entity.UserEntity
 
 object ProjectMapper {
     fun mapCreateRequestToEntity(request: CreateProjectRequest, userId: String): ProjectEntity =
@@ -39,5 +41,18 @@ object ProjectMapper {
             userIds = entity.users.map { it.userId },
             ownerId = entity.ownerId,
             recordings = recordings,
+        )
+
+    fun mapUserToProjectUser(
+        entity: UserEntity,
+        pictureUrl: String?,
+        role: ProjectEntity.ProjectRole,
+    ): ProjectUserDto =
+        ProjectUserDto(
+            name = entity.name,
+            emailAddress = entity.emailAddress,
+            userId = entity.userId,
+            role = role,
+            pictureUrl = pictureUrl,
         )
 }
