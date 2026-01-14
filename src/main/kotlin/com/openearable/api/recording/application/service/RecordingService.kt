@@ -131,6 +131,112 @@ class RecordingService(
             .flatMap { it }
     }
 
+    fun updateRecording(recordingId: String, request: com.openearable.api.recording.model.http.UpdateRecordingRequest, userId: String): Either<ResourceError, RecordingDto> {
+        return Either.catch {
+                val recordingOptional = recordingRepository.findById(recordingId)
+                if (recordingOptional.isPresent) {
+                    val recording = recordingOptional.get()
+
+                    if (recording.userId != userId) {
+                        return@catch ResourceError.NotAllowedError().left()
+                    }
+
+                    if (request.name != recording.name) {
+                        val projectId = recording.projectId
+                        val nameExists = if (projectId != null) {
+                            recordingRepository.existsByNameAndProjectIdAndRecordingIdNot(
+                                request.name,
+                                projectId,
+                                recordingId,
+                            )
+                        } else {
+                            recordingRepository.existsByNameAndUserIdAndProjectIdIsNullAndRecordingIdNot(
+                                request.name,
+                                userId,
+                                recordingId,
+                            )
+                        }
+
+                        if (nameExists) {
+                            return@catch ResourceError.ConflictError(
+                                    request.name,
+                                    "Recording with name",
+                                    "for ${if (projectId != null) "project" else "user"}",
+                                )
+                                .left()
+                        }
+                    }
+
+                    val updatedRecording = recording.copy(name = request.name)
+
+                    val saved = recordingRepository.save(updatedRecording)
+
+                    val thumbnailUrl = saved.thumbnailKey?.let { storageClient.generateGetUrl(it) }
+                    RecordingMapper.mapEntityToDto(saved, thumbnailUrl).right()
+                } else {
+                    return@catch ResourceError.NotFoundError(
+                            recordingId,
+                            "Recording with recordingId",
+                        )
+                        .left()
+                }
+            }
+            .onLeft {
+                logger.error {
+                    "An unexpected error occurred: ${it.message}, and the stackTrace is: ${it.stackTraceToString()}"
+                }
+            }
+            .mapLeft { ResourceError.InternalError() }
+            .flatMap { it }
+    }
+
+    fun getAllProjectlessRecordings(userId: String): Either<ResourceError, List<RecordingDto>> {
+        return Either.catch {
+                val recordings = recordingRepository.findAllByUserIdAndProjectIdIsNull(userId)
+                val recordingDtos = recordings.map { recording ->
+                    val thumbnailUrl = recording.thumbnailKey?.let { storageClient.generateGetUrl(it) }
+                    RecordingMapper.mapEntityToDto(recording, thumbnailUrl)
+                }
+                recordingDtos.right()
+            }
+            .onLeft {
+                logger.error {
+                    "An unexpected error occurred: ${it.message}, and the stackTrace is: ${it.stackTraceToString()}"
+                }
+            }
+            .mapLeft { ResourceError.InternalError() }
+            .flatMap { it }
+    }
+
+    fun deleteRecording(recordingId: String, userId: String): Either<ResourceError, Unit> {
+        return Either.catch {
+                val recordingOptional = recordingRepository.findById(recordingId)
+                if (recordingOptional.isPresent) {
+                    val recording = recordingOptional.get()
+
+                    if (recording.userId != userId) {
+                        return@catch ResourceError.NotAllowedError().left()
+                    }
+
+                    recordingRepository.deleteById(recordingId)
+                    Unit.right()
+                } else {
+                    return@catch ResourceError.NotFoundError(
+                            recordingId,
+                            "Recording with recordingId",
+                        )
+                        .left()
+                }
+            }
+            .onLeft {
+                logger.error {
+                    "An unexpected error occurred: ${it.message}, and the stackTrace is: ${it.stackTraceToString()}"
+                }
+            }
+            .mapLeft { ResourceError.InternalError() }
+            .flatMap { it }
+    }
+
     private fun createDatabaseHolder(
         request: UploadRecordingRequest,
         userId: String,
