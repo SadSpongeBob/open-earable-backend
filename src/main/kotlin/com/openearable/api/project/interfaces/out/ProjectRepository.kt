@@ -12,13 +12,11 @@ interface ProjectRepository : ElasticsearchRepository<ProjectEntity, String> {
     @Query(
         """
         {
-          "query": {
-            "nested": {
-              "path": "users",
-              "query": {
-                "term": {
-                  "users.userId": "?0"
-                }
+          "nested": {
+            "path": "users",
+            "query": {
+              "term": {
+                "users.userId": "?0"
               }
             }
           }
