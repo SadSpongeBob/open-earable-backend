@@ -7,6 +7,7 @@ import arrow.core.right
 import com.openearable.api.common.model.error.ResourceError
 import com.openearable.api.common.model.util.IdGenerator
 import com.openearable.api.project.interfaces.out.ProjectRepository
+import com.openearable.api.recording.model.http.UpdateRecordingRequest
 import com.openearable.api.project.model.entity.ProjectEntity
 import com.openearable.api.recording.interfaces.out.RecordingRepository
 import com.openearable.api.recording.model.dto.SensorPresigned
@@ -132,14 +133,17 @@ class RecordingService(
             .flatMap { it }
     }
 
-    fun updateRecording(recordingId: String, request: com.openearable.api.recording.model.http.UpdateRecordingRequest, userId: String): Either<ResourceError, RecordingDto> {
+    fun updateRecording(recordingId: String, request: UpdateRecordingRequest, userId: String): Either<ResourceError, RecordingDto> {
         return Either.catch {
                 val recordingOptional = recordingRepository.findById(recordingId)
                 if (recordingOptional.isPresent) {
                     val recording = recordingOptional.get()
 
-                    if (recording.userId != userId) {
-                        return@catch ResourceError.NotAllowedError().left()
+                    if (request.name == recording.name) {
+                        return@catch ResourceError.BadRequestError(
+                            "No changes detected - new name is the same as current name"
+                        )
+                            .left()
                     }
 
                     val projectId = recording.projectId
@@ -147,35 +151,41 @@ class RecordingService(
                         if (!userHasProjectWriteAccess(projectId, userId)) {
                             return@catch ResourceError.NotAllowedError().left()
                         }
-                    }
-
-                    if (request.name != recording.name) {
-                        val nameExists = if (projectId != null) {
-                            recordingRepository.existsByNameAndProjectIdAndRecordingIdNot(
+                        val nameExists = recordingRepository.existsByNameAndProjectIdAndRecordingIdNot(
+                            request.name,
+                            projectId,
+                            recordingId,
+                        )
+                        if (nameExists) {
+                            return@catch ResourceError.ConflictError(
                                 request.name,
-                                projectId,
-                                recordingId,
+                                "Recording with name",
+                                "for project with projectId: $projectId",
                             )
-                        } else {
-                            recordingRepository.existsByNameAndUserIdAndProjectIdIsNullAndRecordingIdNot(
-                                request.name,
-                                userId,
-                                recordingId,
-                            )
+                                .left()
                         }
+                    } else {
+                        if (recording.userId != userId) {
+                            return@catch ResourceError.NotAllowedError().left()
+                        }
+
+                        val nameExists = recordingRepository.existsByNameAndUserIdAndProjectIdIsNullAndRecordingIdNot(
+                            request.name,
+                            userId,
+                            recordingId,
+                        )
 
                         if (nameExists) {
                             return@catch ResourceError.ConflictError(
-                                    request.name,
-                                    "Recording with name",
-                                    "for ${if (projectId != null) "project" else "user"}",
-                                )
+                                request.name,
+                                "Recording with name",
+                                "for user with userId: $userId",
+                            )
                                 .left()
                         }
                     }
 
                     val updatedRecording = recording.copy(name = request.name)
-
                     val saved = recordingRepository.save(updatedRecording)
 
                     val thumbnailUrl = saved.thumbnailKey?.let { storageClient.generateGetUrl(it) }
@@ -199,12 +209,14 @@ class RecordingService(
 
     fun getAllProjectlessRecordings(userId: String): Either<ResourceError, List<RecordingDto>> {
         return Either.catch {
-                val recordings = recordingRepository.findAllByUserIdAndProjectIdIsNull(userId)
-                val recordingDtos = recordings.map { recording ->
-                    val thumbnailUrl = recording.thumbnailKey?.let { storageClient.generateGetUrl(it) }
-                    RecordingMapper.mapEntityToDto(recording, thumbnailUrl)
-                }
-                recordingDtos.right()
+                recordingRepository.findAllByUserIdAndProjectIdIsNull(userId)
+                    .map { recording ->
+                        RecordingMapper.mapEntityToDto(
+                            recording,
+                            recording.thumbnailKey?.let { storageClient.generateGetUrl(it) }
+                        )
+                    }
+                    .right()
             }
             .onLeft {
                 logger.error {
@@ -221,16 +233,24 @@ class RecordingService(
                 if (recordingOptional.isPresent) {
                     val recording = recordingOptional.get()
 
-                    if (recording.userId != userId) {
-                        return@catch ResourceError.NotAllowedError().left()
-                    }
-
                     val projectId = recording.projectId
                     if (projectId != null) {
                         if (!userHasProjectWriteAccess(projectId, userId)) {
                             return@catch ResourceError.NotAllowedError().left()
                         }
+                    } else {
+                        if (recording.userId != userId) {
+                            return@catch ResourceError.NotAllowedError().left()
+                        }
                     }
+
+                    storageClient.deleteFile(recording.video.key)
+
+                    recording.sensors.forEach { sensor ->
+                        storageClient.deleteFile(sensor.file.key)
+                    }
+
+                    recording.thumbnailKey?.let { storageClient.deleteFile(it) }
 
                     recordingRepository.deleteById(recordingId)
                     Unit.right()
