@@ -139,23 +139,17 @@ class RecordingService(
                 if (recordingOptional.isPresent) {
                     val recording = recordingOptional.get()
 
-                    if (request.name == recording.name) {
-                        return@catch ResourceError.BadRequestError(
-                            "No changes detected - new name is the same as current name"
-                        )
-                            .left()
-                    }
 
                     val projectId = recording.projectId
                     if (projectId != null) {
                         if (!userHasProjectWriteAccess(projectId, userId)) {
-                            return@catch ResourceError.NotAllowedError().left()
+                            return@catch ResourceError.NotAllowedError(
+                                "User does not have write access to project with projectId: $projectId",
+                            )
+                                .left()
                         }
-                        val nameExists = recordingRepository.existsByNameAndProjectIdAndRecordingIdNot(
-                            request.name,
-                            projectId,
-                            recordingId,
-                        )
+                        val nameExists = recordingRepository.findAllByUserId(userId)
+                            .any { it.name == request.name && it.projectId == projectId && it.recordingId != recordingId }
                         if (nameExists) {
                             return@catch ResourceError.ConflictError(
                                 request.name,
@@ -166,14 +160,13 @@ class RecordingService(
                         }
                     } else {
                         if (recording.userId != userId) {
-                            return@catch ResourceError.NotAllowedError().left()
+                            return@catch ResourceError.NotAllowedError(
+                                "User does not have access to recording with recordingId: $recordingId",
+                            )
+                                .left()
                         }
-
-                        val nameExists = recordingRepository.existsByNameAndUserIdAndProjectIdIsNullAndRecordingIdNot(
-                            request.name,
-                            userId,
-                            recordingId,
-                        )
+                        val nameExists = recordingRepository.findAllByUserId(userId)
+                            .any { it.name == request.name && it.projectId == null && it.recordingId != recordingId }
 
                         if (nameExists) {
                             return@catch ResourceError.ConflictError(
@@ -185,7 +178,7 @@ class RecordingService(
                         }
                     }
 
-                    val updatedRecording = recording.copy(name = request.name)
+                    val updatedRecording = RecordingMapper.copyEntity(request, recording)
                     val saved = recordingRepository.save(updatedRecording)
 
                     val thumbnailUrl = saved.thumbnailKey?.let { storageClient.generateGetUrl(it) }
@@ -207,9 +200,10 @@ class RecordingService(
             .flatMap { it }
     }
 
-    fun getAllProjectlessRecordings(userId: String): Either<ResourceError, List<RecordingDto>> {
+    fun getAllRecordings(userId: String): Either<ResourceError, List<RecordingDto>> {
         return Either.catch {
-                recordingRepository.findAllByUserIdAndProjectIdIsNull(userId)
+                recordingRepository.findAllByUserId(userId)
+                    .filter { it.projectId == null }
                     .map { recording ->
                         RecordingMapper.mapEntityToDto(
                             recording,
@@ -236,8 +230,15 @@ class RecordingService(
                     val projectId = recording.projectId
                     if (projectId != null) {
                         if (!userHasProjectWriteAccess(projectId, userId)) {
-                            return@catch ResourceError.NotAllowedError().left()
+                            return@catch ResourceError.NotAllowedError(
+                                "User does not have write access to project with projectId: $projectId",
+                            )
+                                .left()
                         }
+
+                        val project = projectRepository.findById(projectId).get()
+                        project.recordingIds -= recordingId
+                        projectRepository.save(project)
                     } else {
                         if (recording.userId != userId) {
                             return@catch ResourceError.NotAllowedError().left()
@@ -252,7 +253,7 @@ class RecordingService(
 
                     recording.thumbnailKey?.let { storageClient.deleteFile(it) }
 
-                    recordingRepository.deleteById(recordingId)
+                    recordingRepository.delete(recording)
                     Unit.right()
                 } else {
                     return@catch ResourceError.NotFoundError(

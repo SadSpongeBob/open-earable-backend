@@ -22,7 +22,7 @@ class RecordingAPI(
     ): RestResponse {
         val userId = authenticationService.extractUserIdFromAuth(authentication)
         return recordingService
-            .getAllProjectlessRecordings(userId)
+            .getAllRecordings(userId)
             .fold(ifLeft = { RestResponse.ko(it) }, ifRight = { RestResponse.ok(it) })
     }
 
@@ -48,7 +48,7 @@ class RecordingAPI(
             .fold(ifLeft = { RestResponse.ko(it) }, ifRight = { RestResponse.ok(it) })
     }
 
-    @PutMapping(value = ["/{recordingId}"], consumes = [MediaType.APPLICATION_JSON_VALUE])
+    @PutMapping("/{recordingId}", consumes = [MediaType.APPLICATION_JSON_VALUE])
     fun updateRecording(
         @PathVariable("recordingId", required = true) recordingId: String,
         @RequestBody(required = true) @Valid request: UpdateRecordingRequest,
