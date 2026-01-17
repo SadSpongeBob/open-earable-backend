@@ -7,6 +7,8 @@ import arrow.core.right
 import com.openearable.api.common.model.error.ResourceError
 import com.openearable.api.common.model.util.IdGenerator
 import com.openearable.api.project.interfaces.out.ProjectRepository
+import com.openearable.api.recording.model.http.UpdateRecordingRequest
+import com.openearable.api.project.model.entity.ProjectEntity
 import com.openearable.api.recording.interfaces.out.RecordingRepository
 import com.openearable.api.recording.model.dto.SensorPresigned
 import com.openearable.api.recording.model.entity.RecordingEntity
@@ -131,6 +133,145 @@ class RecordingService(
             .flatMap { it }
     }
 
+    fun updateRecording(recordingId: String, request: UpdateRecordingRequest, userId: String): Either<ResourceError, RecordingDto> {
+        return Either.catch {
+                val recordingOptional = recordingRepository.findById(recordingId)
+                if (recordingOptional.isPresent) {
+                    val recording = recordingOptional.get()
+
+
+                    val projectId = recording.projectId
+                    if (projectId != null) {
+                        if (!userHasProjectWriteAccess(projectId, userId)) {
+                            return@catch ResourceError.NotAllowedError(
+                                "User does not have write access to project with projectId: $projectId",
+                            )
+                                .left()
+                        }
+                        val nameExists = recordingRepository.findAllByUserId(userId)
+                            .any { it.name == request.name && it.projectId == projectId && it.recordingId != recordingId }
+                        if (nameExists) {
+                            return@catch ResourceError.ConflictError(
+                                request.name,
+                                "Recording with name",
+                                "for project with projectId: $projectId",
+                            )
+                                .left()
+                        }
+                    } else {
+                        if (recording.userId != userId) {
+                            return@catch ResourceError.NotAllowedError(
+                                "User does not have access to recording with recordingId: $recordingId",
+                            )
+                                .left()
+                        }
+                        val nameExists = recordingRepository.findAllByUserId(userId)
+                            .any { it.name == request.name && it.projectId == null && it.recordingId != recordingId }
+
+                        if (nameExists) {
+                            return@catch ResourceError.ConflictError(
+                                request.name,
+                                "Recording with name",
+                                "for user with userId: $userId",
+                            )
+                                .left()
+                        }
+                    }
+
+                    val updatedRecording = RecordingMapper.copyEntity(request, recording)
+                    val saved = recordingRepository.save(updatedRecording)
+
+                    val thumbnailUrl = saved.thumbnailKey?.let { storageClient.generateGetUrl(it) }
+                    RecordingMapper.mapEntityToDto(saved, thumbnailUrl).right()
+                } else {
+                    return@catch ResourceError.NotFoundError(
+                            recordingId,
+                            "Recording with recordingId",
+                        )
+                        .left()
+                }
+            }
+            .onLeft {
+                logger.error {
+                    "An unexpected error occurred: ${it.message}, and the stackTrace is: ${it.stackTraceToString()}"
+                }
+            }
+            .mapLeft { ResourceError.InternalError() }
+            .flatMap { it }
+    }
+
+    fun getAllRecordings(userId: String): Either<ResourceError, List<RecordingDto>> {
+        return Either.catch {
+                recordingRepository.findAllByUserId(userId)
+                    .filter { it.projectId == null }
+                    .map { recording ->
+                        RecordingMapper.mapEntityToDto(
+                            recording,
+                            recording.thumbnailKey?.let { storageClient.generateGetUrl(it) }
+                        )
+                    }
+                    .right()
+            }
+            .onLeft {
+                logger.error {
+                    "An unexpected error occurred: ${it.message}, and the stackTrace is: ${it.stackTraceToString()}"
+                }
+            }
+            .mapLeft { ResourceError.InternalError() }
+            .flatMap { it }
+    }
+
+    fun deleteRecording(recordingId: String, userId: String): Either<ResourceError, Unit> {
+        return Either.catch {
+                val recordingOptional = recordingRepository.findById(recordingId)
+                if (recordingOptional.isPresent) {
+                    val recording = recordingOptional.get()
+
+                    val projectId = recording.projectId
+                    if (projectId != null) {
+                        if (!userHasProjectWriteAccess(projectId, userId)) {
+                            return@catch ResourceError.NotAllowedError(
+                                "User does not have write access to project with projectId: $projectId",
+                            )
+                                .left()
+                        }
+
+                        val project = projectRepository.findById(projectId).get()
+                        project.recordingIds -= recordingId
+                        projectRepository.save(project)
+                    } else {
+                        if (recording.userId != userId) {
+                            return@catch ResourceError.NotAllowedError().left()
+                        }
+                    }
+
+                    storageClient.deleteFile(recording.video.key)
+
+                    recording.sensors.forEach { sensor ->
+                        storageClient.deleteFile(sensor.file.key)
+                    }
+
+                    recording.thumbnailKey?.let { storageClient.deleteFile(it) }
+
+                    recordingRepository.delete(recording)
+                    Unit.right()
+                } else {
+                    return@catch ResourceError.NotFoundError(
+                            recordingId,
+                            "Recording with recordingId",
+                        )
+                        .left()
+                }
+            }
+            .onLeft {
+                logger.error {
+                    "An unexpected error occurred: ${it.message}, and the stackTrace is: ${it.stackTraceToString()}"
+                }
+            }
+            .mapLeft { ResourceError.InternalError() }
+            .flatMap { it }
+    }
+
     private fun createDatabaseHolder(
         request: UploadRecordingRequest,
         userId: String,
@@ -219,5 +360,13 @@ class RecordingService(
     ): RecordingEntity {
         entity.uploadStatus = status
         return recordingRepository.save(entity)
+    }
+
+    private fun userHasProjectWriteAccess(projectId: String, userId: String): Boolean {
+        val project = projectRepository.findById(projectId).orElseThrow {
+            IllegalStateException("Recording has invalid projectId: $projectId")
+        }
+        val user = project.users.find { it.userId == userId }
+        return user != null && user.role != ProjectEntity.ProjectRole.VIEWER
     }
 }
