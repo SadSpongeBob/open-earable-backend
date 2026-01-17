@@ -1,0 +1,96 @@
+package com.openearable.api.user.application.service
+
+import arrow.core.Either
+import arrow.core.flatMap
+import arrow.core.left
+import arrow.core.right
+import com.openearable.api.common.model.error.ResourceError
+import com.openearable.api.storage.interfaces.out.StorageClient
+import com.openearable.api.storage.model.utils.S3KeyFactory
+import com.openearable.api.user.interfaces.out.UserRepository
+import com.openearable.api.user.model.http.CompletePhotoUploadRequest
+import com.openearable.api.user.model.http.UploadPhotoRequest
+import com.openearable.api.user.model.http.UploadPhotoResponse
+import com.openearable.api.user.model.http.UserDto
+import com.openearable.api.user.model.mapper.UserMapper
+import mu.KotlinLogging
+import org.springframework.security.core.userdetails.UsernameNotFoundException
+import org.springframework.stereotype.Service
+
+private val logger = KotlinLogging.logger {}
+
+@Service
+class UserService(
+    private val userRepository: UserRepository,
+    private val storageClient: StorageClient,
+) {
+    fun uploadNewPhoto(
+        request: UploadPhotoRequest,
+        userId: String,
+    ): Either<ResourceError, UploadPhotoResponse> {
+        return Either.catch {
+                val photoKey = S3KeyFactory.imageKey(userId, "profile_picture")
+                val presigned = storageClient.generatePutUrl(photoKey, request.contentType)
+                UserMapper.mapPutToUploadResponse(presigned)
+            }
+            .onLeft {
+                logger.error {
+                    "An unexpected error occurred: ${it.message}, and the stackTrace is: ${it.stackTraceToString()}"
+                }
+            }
+            .mapLeft { ResourceError.InternalError() }
+    }
+
+    fun completePhotoUpload(
+        request: CompletePhotoUploadRequest,
+        userId: String,
+    ): Either<ResourceError, UserDto> {
+        return Either.catch {
+                val key = request.key
+                val user =
+                    userRepository.findById(userId).orElseThrow {
+                        UsernameNotFoundException("User with userId: $userId not found")
+                    }
+
+                val fileMetadata = storageClient.getFileMetadata(key)
+                if (fileMetadata == null || fileMetadata.sizeBytes <= 0) {
+                    return@catch ResourceError.BadRequestError(
+                            "Upload for file with key: $key isn't finalized"
+                        )
+                        .left()
+                }
+
+                user.pictureKey?.let { oldKey -> storageClient.deleteFile(oldKey) }
+                user.pictureKey = key
+                val updated = userRepository.save(user)
+                val photoUrl = storageClient.generateGetUrl(key)
+                UserMapper.mapEntityToDto(updated, photoUrl).right()
+            }
+            .onLeft {
+                logger.error {
+                    "An unexpected error occurred: ${it.message}, and the stackTrace is: ${it.stackTraceToString()}"
+                }
+            }
+            .mapLeft { ResourceError.InternalError() }
+            .flatMap { it }
+    }
+
+    fun removePhoto(userId: String): Either<ResourceError, Unit> {
+        return Either.catch {
+                val user =
+                    userRepository.findById(userId).orElseThrow {
+                        UsernameNotFoundException("User with userId: $userId not found")
+                    }
+
+                user.pictureKey?.let { oldKey -> storageClient.deleteFile(oldKey) }
+                user.pictureKey = null
+                userRepository.save(user).let {}
+            }
+            .onLeft {
+                logger.error {
+                    "An unexpected error occurred: ${it.message}, and the stackTrace is: ${it.stackTraceToString()}"
+                }
+            }
+            .mapLeft { ResourceError.InternalError() }
+    }
+}
