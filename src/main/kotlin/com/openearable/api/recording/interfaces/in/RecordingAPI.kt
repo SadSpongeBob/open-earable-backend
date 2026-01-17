@@ -17,7 +17,7 @@ class RecordingAPI(
     private val authenticationService: AuthenticationService,
 ) {
     @GetMapping
-    fun getAllProjectlessRecordings(
+    fun getAllRecordings(
         authentication: Authentication,
     ): RestResponse {
         val userId = authenticationService.extractUserIdFromAuth(authentication)
