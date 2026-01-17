@@ -8,6 +8,7 @@ import com.openearable.api.common.model.error.ResourceError
 import com.openearable.api.storage.interfaces.out.StorageClient
 import com.openearable.api.storage.model.utils.S3KeyFactory
 import com.openearable.api.user.interfaces.out.UserRepository
+import com.openearable.api.user.model.http.CompletePhotoUploadRequest
 import com.openearable.api.user.model.http.UploadPhotoRequest
 import com.openearable.api.user.model.http.UploadPhotoResponse
 import com.openearable.api.user.model.http.UserDto
@@ -40,8 +41,12 @@ class UserService(
             .mapLeft { ResourceError.InternalError() }
     }
 
-    fun completePhotoUpload(key: String, userId: String): Either<ResourceError, UserDto> {
+    fun completePhotoUpload(
+        request: CompletePhotoUploadRequest,
+        userId: String,
+    ): Either<ResourceError, UserDto> {
         return Either.catch {
+                val key = request.key
                 val user =
                     userRepository.findById(userId).orElseThrow {
                         UsernameNotFoundException("User with userId: $userId not found")

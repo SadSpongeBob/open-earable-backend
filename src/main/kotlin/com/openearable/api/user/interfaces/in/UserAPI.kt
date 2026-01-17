@@ -3,12 +3,12 @@ package com.openearable.api.user.interfaces.`in`
 import com.openearable.api.auth.application.service.AuthenticationService
 import com.openearable.api.common.model.http.RestResponse
 import com.openearable.api.user.application.service.UserService
+import com.openearable.api.user.model.http.CompletePhotoUploadRequest
 import com.openearable.api.user.model.http.UploadPhotoRequest
 import jakarta.validation.Valid
 import org.springframework.http.MediaType
 import org.springframework.security.core.Authentication
 import org.springframework.web.bind.annotation.DeleteMapping
-import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
@@ -32,14 +32,14 @@ class UserAPI(
             .fold(ifLeft = { RestResponse.ko(it) }, ifRight = { RestResponse.ok(it) })
     }
 
-    @PutMapping("/photo/{key}/complete")
+    @PutMapping("/photo/complete")
     fun completePhotoUpload(
-        @PathVariable("key", required = true) key: String,
+        @RequestBody(required = true) @Valid request: CompletePhotoUploadRequest,
         authentication: Authentication,
     ): RestResponse {
         val userId = authenticationService.extractUserIdFromAuth(authentication)
         return userService
-            .completePhotoUpload(key, userId)
+            .completePhotoUpload(request, userId)
             .fold(ifLeft = { RestResponse.ko(it) }, ifRight = { RestResponse.ok(it) })
     }
 
