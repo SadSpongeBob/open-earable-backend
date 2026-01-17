@@ -2,6 +2,7 @@ package com.openearable.api.recording.model.mapper
 
 import com.openearable.api.recording.model.dto.SensorPresigned
 import com.openearable.api.recording.model.entity.RecordingEntity
+import com.openearable.api.recording.model.http.GetRecordingResponse
 import com.openearable.api.recording.model.http.RecordingDto
 import com.openearable.api.recording.model.http.UpdateRecordingRequest
 import com.openearable.api.recording.model.http.UploadRecordingRequest
@@ -92,6 +93,34 @@ object RecordingMapper {
                 ),
             sensorIndex = sensor.sensorIndex,
         )
+
+    fun mapSensorToGetSensorResponse(
+        sensor: RecordingEntity.Sensor,
+        getUrl: String
+    ): GetRecordingResponse.GetSensorResponse =
+        GetRecordingResponse.GetSensorResponse(
+            sensorId = sensor.sensorId,
+            sensorIndex = sensor.sensorIndex,
+            name = sensor.name,
+            url = getUrl,
+            type = sensor.type,
+            timestamp = sensor.file.timestamp,
+        )
+
+    fun mapToGetRecordingResponse(
+        recording: RecordingEntity,
+        videoGetUrl: String,
+        sensors: List<GetRecordingResponse.GetSensorResponse>
+    ): GetRecordingResponse = GetRecordingResponse(
+        recordingId = recording.recordingId,
+        name = recording.name,
+        videoUrl = videoGetUrl,
+        videoTimestamp = recording.video.timestamp,
+        sensors = sensors,
+        projectId = recording.projectId,
+        userId = recording.userId,
+        uploadStatus = recording.uploadStatus,
+    )
 
     private fun mapRequestToFile(
         request: UploadRecordingRequest.FileRequest,
