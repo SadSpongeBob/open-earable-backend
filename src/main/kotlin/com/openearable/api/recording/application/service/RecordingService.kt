@@ -236,14 +236,15 @@ class RecordingService(
 
                     val projectId = recording.projectId
                     if (projectId != null) {
-                        if (!userHasProjectWriteAccess(projectId, userId)) {
+                        val project = projectRepository.findById(projectId).orElseThrow {
+                            IllegalStateException("Recording has invalid projectId: $projectId")
+                        }
+                        if (!project.userHasWriteAccess(userId)) {
                             return@catch ResourceError.NotAllowedError(
                                 "User does not have write access to project with projectId: $projectId",
-                            )
-                                .left()
+                            ).left()
                         }
 
-                        val project = projectRepository.findById(projectId).get()
                         project.recordingIds -= recordingId
                         projectRepository.save(project)
                     } else {
@@ -288,24 +289,15 @@ class RecordingService(
                 if (recordingOptional.isPresent) {
                     val recording = recordingOptional.get()
                     val projectId = recording.projectId
-                    if (projectId != null) {
-                        val project =
-                            projectRepository.findById(projectId).orElseThrow {
-                                IllegalStateException("Recording has invalid projectId: $projectId")
-                            }
-
-                        if (!project.userHasViewAccess(userId)) {
-                            return@catch ResourceError.NotAllowedError(
-                                    "User doesn't have the required role to view this recording"
-                                )
-                                .left()
-                        }
+                    if (projectId != null && !userHasProjectViewAccess(projectId, userId)) {
+                        return@catch ResourceError.NotAllowedError(
+                            "User doesn't have the required role to view this recording"
+                        ).left()
                     } else {
                         if (recording.userId != userId) {
                             return@catch ResourceError.NotAllowedError(
-                                    "User doesn't have the permission to view this recording"
-                                )
-                                .left()
+                                "User doesn't have the permission to view this recording"
+                            ).left()
                         }
                     }
 
@@ -545,6 +537,14 @@ class RecordingService(
         }
 
         return project.userHasWriteAccess(userId)
+    }
+
+    private fun userHasProjectViewAccess(projectId: String, userId: String): Boolean {
+        val project = projectRepository.findById(projectId).orElseThrow {
+            IllegalStateException("Recording has invalid projectId: $projectId")
+        }
+
+        return project.userHasViewAccess(userId)
     }
 
     private fun ProjectEntity.userHasViewAccess(userId: String): Boolean {
