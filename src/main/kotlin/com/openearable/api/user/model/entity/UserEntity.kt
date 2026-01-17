@@ -11,8 +11,8 @@ data class UserEntity(
     @Id
     @Field("userId", type = FieldType.Keyword)
     val userId: String = IdGenerator.generateId("usr"),
-    @Field("name", type = FieldType.Text) val name: String,
-    @Field("emailAddress", type = FieldType.Keyword) val emailAddress: String,
-    @Field("password", type = FieldType.Text) val password: String,
-    @Field("pictureKey", type = FieldType.Text) val pictureKey: String?,
+    @Field("name", type = FieldType.Text) var name: String,
+    @Field("emailAddress", type = FieldType.Keyword) var emailAddress: String,
+    @Field("password", type = FieldType.Text) var password: String,
+    @Field("pictureKey", type = FieldType.Text) var pictureKey: String?,
 )
