@@ -24,7 +24,7 @@ data class RecordingEntity(
 ) {
     data class Sensor(
         @Field(name = "sensorId", type = FieldType.Keyword)
-        val sensorId: String = "sensorIdGeneration",
+        val sensorId: String = IdGenerator.generateId("sns"),
         @Field(name = "sensorIndex", type = FieldType.Integer) val sensorIndex: Int,
         @Field(name = "name", type = FieldType.Text) val name: String,
         @Field(name = "type", type = FieldType.Keyword) val type: SensorType,
