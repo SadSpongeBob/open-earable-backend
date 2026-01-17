@@ -504,14 +504,6 @@ class RecordingService(
         return recordingRepository.save(entity)
     }
 
-    private fun userHasProjectWriteAccess(projectId: String, userId: String): Boolean {
-        val project = projectRepository.findById(projectId).orElseThrow {
-            IllegalStateException("Recording has invalid projectId: $projectId")
-        }
-        val user = project.users.find { it.userId == userId }
-        return user != null && user.role != ProjectEntity.ProjectRole.VIEWER
-    }
-
     /**
      * Duplicates a recording by copying its underlying S3 objects (video, sensors, thumbnail) and
      * returning a new RecordingEntity with new ids/keys.
@@ -545,6 +537,14 @@ class RecordingService(
             video = video,
             thumbnailKey = thumbnailKey,
         )
+    }
+
+    private fun userHasProjectWriteAccess(projectId: String, userId: String): Boolean {
+        val project = projectRepository.findById(projectId).orElseThrow {
+            IllegalStateException("Recording has invalid projectId: $projectId")
+        }
+
+        return project.userHasWriteAccess(userId)
     }
 
     private fun ProjectEntity.userHasViewAccess(userId: String): Boolean {
