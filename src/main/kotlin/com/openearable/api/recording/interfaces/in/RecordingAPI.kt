@@ -4,10 +4,12 @@ import com.openearable.api.auth.application.service.AuthenticationService
 import com.openearable.api.common.model.http.RestResponse
 import com.openearable.api.recording.application.service.RecordingService
 import com.openearable.api.recording.model.http.DuplicateRecordingRequest
+import com.openearable.api.recording.model.http.UpdateRecordingRequest
 import com.openearable.api.recording.model.http.UploadRecordingRequest
 import jakarta.validation.Valid
 import org.springframework.http.MediaType
 import org.springframework.security.core.Authentication
+import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
@@ -22,6 +24,14 @@ class RecordingAPI(
     private val recordingService: RecordingService,
     private val authenticationService: AuthenticationService,
 ) {
+    @GetMapping
+    fun getAllRecordings(authentication: Authentication): RestResponse {
+        val userId = authenticationService.extractUserIdFromAuth(authentication)
+        return recordingService
+            .getAllRecordings(userId)
+            .fold(ifLeft = { RestResponse.ko(it) }, ifRight = { RestResponse.ok(it) })
+    }
+
     @PostMapping(consumes = [MediaType.APPLICATION_JSON_VALUE])
     fun uploadRecording(
         @RequestBody(required = true) @Valid request: UploadRecordingRequest,
@@ -44,21 +54,48 @@ class RecordingAPI(
             .fold(ifLeft = { RestResponse.ko(it) }, ifRight = { RestResponse.ok(it) })
     }
 
-    @GetMapping("/{recordingId}")
-    fun getRecording(
-        @PathVariable("recordingId", required = true) recordingId: String, authentication: Authentication
+    @PutMapping("/{recordingId}", consumes = [MediaType.APPLICATION_JSON_VALUE])
+    fun updateRecording(
+        @PathVariable("recordingId", required = true) recordingId: String,
+        @RequestBody(required = true) @Valid request: UpdateRecordingRequest,
+        authentication: Authentication,
     ): RestResponse {
         val userId = authenticationService.extractUserIdFromAuth(authentication)
-        return recordingService.getRecording(recordingId, userId)
+        return recordingService
+            .updateRecording(recordingId, request, userId)
+            .fold(ifLeft = { RestResponse.ko(it) }, ifRight = { RestResponse.ok(it) })
+    }
+
+    @DeleteMapping("/{recordingId}/delete")
+    fun deleteRecording(
+        @PathVariable("recordingId", required = true) recordingId: String,
+        authentication: Authentication,
+    ): RestResponse {
+        val userId = authenticationService.extractUserIdFromAuth(authentication)
+        return recordingService
+            .deleteRecording(recordingId, userId)
+            .fold(ifLeft = { RestResponse.ko(it) }, ifRight = { RestResponse.deleted(it) })
+    }
+
+    @GetMapping("/{recordingId}")
+    fun getRecording(
+        @PathVariable("recordingId", required = true) recordingId: String,
+        authentication: Authentication,
+    ): RestResponse {
+        val userId = authenticationService.extractUserIdFromAuth(authentication)
+        return recordingService
+            .getRecording(recordingId, userId)
             .fold(ifLeft = { RestResponse.ko(it) }, ifRight = { RestResponse.ok(it) })
     }
 
     @PostMapping("/duplicate", consumes = [MediaType.APPLICATION_JSON_VALUE])
     fun duplicateRecordings(
-        @RequestBody(required = true) @Valid request: DuplicateRecordingRequest, authentication: Authentication
+        @RequestBody(required = true) @Valid request: DuplicateRecordingRequest,
+        authentication: Authentication,
     ): RestResponse {
         val userId = authenticationService.extractUserIdFromAuth(authentication)
-        return recordingService.duplicateRecordings(request, userId)
+        return recordingService
+            .duplicateRecordings(request, userId)
             .fold(ifLeft = { RestResponse.ko(it) }, ifRight = { RestResponse.created(it) })
     }
 }
