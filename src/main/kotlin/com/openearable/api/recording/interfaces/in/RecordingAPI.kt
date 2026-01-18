@@ -68,6 +68,6 @@ class RecordingAPI(
         val userId = authenticationService.extractUserIdFromAuth(authentication)
         return recordingService
             .deleteRecording(recordingId, userId)
-            .fold(ifLeft = { RestResponse.ko(it) }, ifRight = { RestResponse.deleted(it) })
+            .fold(ifLeft = { RestResponse.ko(it) }, ifRight = { RestResponse.noContent(it) })
     }
 }

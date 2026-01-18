@@ -78,6 +78,6 @@ class ProjectAPI(
         val userId = authenticationService.extractUserIdFromAuth(authentication)
         return projectService
             .deleteProject(projectId, userId)
-            .fold(ifLeft = { RestResponse.ko(it) }, ifRight = { RestResponse.deleted(it) })
+            .fold(ifLeft = { RestResponse.ko(it) }, ifRight = { RestResponse.noContent(it) })
     }
 }

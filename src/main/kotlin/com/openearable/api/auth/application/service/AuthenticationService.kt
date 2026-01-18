@@ -11,6 +11,7 @@ import com.openearable.api.auth.model.http.AuthenticationRequest
 import com.openearable.api.auth.model.http.AuthenticationResponse
 import com.openearable.api.auth.model.http.RefreshTokenRequest
 import com.openearable.api.auth.model.http.SignUpRequest
+import com.openearable.api.auth.model.http.UpdateProfileRequest
 import com.openearable.api.common.model.error.ResourceError
 import com.openearable.api.user.interfaces.out.UserRepository
 import com.openearable.api.user.model.mapper.UserMapper
@@ -219,6 +220,67 @@ class AuthenticationService(
                 }
             }
         }.flatMap { it }
+    }
+
+    /**
+     * Updates the authenticated user's profile (name, email, password).
+     *
+     * @see UpdateProfileRequest
+     * @author mayasjain
+     */
+    @Transactional
+    fun updateProfile(
+        request: UpdateProfileRequest,
+        authentication: Authentication
+    ): Either<ResourceError, Unit> {
+        return Either.catch {
+
+                if (!request.isValid().first) {
+                    return request.isValid().second?.let {
+                        ResourceError.BadRequestError(it).left()
+                    } ?: ResourceError.BadRequestError().left()
+                }
+
+                val userId = extractUserIdFromAuth(authentication)
+
+                val userOptional = userRepository.findById(userId)
+                return when (userOptional.isPresent) {
+                    false -> {
+                        ResourceError.NotFoundError(userId, "User").left()
+                    }
+                    true -> {
+                        val currentUser = userOptional.get()
+
+                        if (request.emailAddress != null) {
+                            val normalizedEmail = request.emailAddress.trim().lowercase()
+                            val existingUserOptional = userRepository.findByEmailAddress(normalizedEmail)
+
+                            if (existingUserOptional.isPresent && existingUserOptional.get().userId != userId) {
+                                return ResourceError.ConflictError(
+                                    normalizedEmail,
+                                    "The Email",
+                                    message = "The Email: $normalizedEmail is already registered to a different account"
+                                ).left()
+                            }
+                        }
+
+                        val updatedUser = currentUser.copy(
+                            name = request.name?.trim() ?: currentUser.name,
+                            emailAddress = request.emailAddress?.trim()?.lowercase() ?: currentUser.emailAddress,
+                            password = request.password?.let { encoder.encode(it.trim()) } ?: currentUser.password
+                        )
+
+                        userRepository.save(updatedUser)
+                        Unit.right()
+                    }
+                }
+            }
+            .onLeft {
+                logger.error {
+                    "An unexpected error occurred: ${it.message}, and the stackTrace is: ${it.stackTraceToString()}"
+                }
+            }
+            .mapLeft { ResourceError.InternalError() }
     }
 
     fun extractUserIdFromAuth(authentication: Authentication): String {
