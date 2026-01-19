@@ -54,8 +54,9 @@ class AuthAPI(private val authenticationService: AuthenticationService) {
         @Valid @RequestBody(required = true) request: UpdateProfileRequest,
         authentication: Authentication
     ): RestResponse {
+        val userId = authenticationService.extractUserIdFromAuth(authentication)
         return authenticationService
-            .updateProfile(request, authentication)
+            .updateProfile(request, userId)
             .fold(ifLeft = { RestResponse.ko(it) }, ifRight = { RestResponse.noContent(it) })
     }
 }

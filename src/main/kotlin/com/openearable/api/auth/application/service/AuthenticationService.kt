@@ -56,44 +56,45 @@ class AuthenticationService(
     @Transactional
     fun register(signUpRequest: SignUpRequest): Either<ResourceError, AuthenticationResponse> {
         return Either.catch {
-                if (!signUpRequest.isValid().first) {
-                    return signUpRequest.isValid().second?.let {
-                        ResourceError.BadRequestError(it).left()
-                    } ?: ResourceError.BadRequestError().left()
+            if (!signUpRequest.isValid().first) {
+                return signUpRequest.isValid().second?.let {
+                    ResourceError.BadRequestError(it).left()
+                } ?: ResourceError.BadRequestError().left()
+            }
+            val email = signUpRequest.emailAddress
+            val userOptional = userRepository.findByEmailAddress(email)
+
+            return when (userOptional.isPresent) {
+                false -> {
+                    val user =
+                        userRepository.save(
+                            UserMapper.mapSignupRequestToUser(signUpRequest, encoder)
+                        )
+
+                    val userDetails =
+                        User.builder()
+                            .username(user.userId)
+                            .password(user.password)
+                            .authorities(emptyList())
+                            .build()
+
+                    val accessToken = createAccessToken(userDetails)
+                    val refreshToken = createRefreshToken(userDetails)
+
+                    AuthenticationResponse(accessToken, refreshToken).right()
                 }
-                val email = signUpRequest.emailAddress
-                val userOptional = userRepository.findByEmailAddress(email)
 
-                return when (userOptional.isPresent) {
-                    false -> {
-                        val user =
-                            userRepository.save(
-                                UserMapper.mapSignupRequestToUser(signUpRequest, encoder)
-                            )
-
-                        val userDetails =
-                            User.builder()
-                                .username(user.userId)
-                                .password(user.password)
-                                .authorities(emptyList())
-                                .build()
-
-                        val accessToken = createAccessToken(userDetails)
-                        val refreshToken = createRefreshToken(userDetails)
-
-                        AuthenticationResponse(accessToken, refreshToken).right()
-                    }
-                    true -> {
-                        ResourceError.ConflictError(
-                                email,
-                                "The Email",
-                                message =
-                                    "The Email: $email is already registered to a different account",
-                            )
-                            .left()
-                    }
+                true -> {
+                    ResourceError.ConflictError(
+                        email,
+                        "The Email",
+                        message =
+                            "The Email: $email is already registered to a different account",
+                    )
+                        .left()
                 }
             }
+        }
             .onLeft {
                 logger.error {
                     "An unexpected error occurred: ${it.message}, and the stackTrace is: ${it.stackTraceToString()}"
@@ -113,29 +114,29 @@ class AuthenticationService(
         authenticationRequest: AuthenticationRequest
     ): Either<ResourceError, AuthenticationResponse> {
         return Either.catch {
-                val authentication =
-                    try {
-                        authManager.authenticate(
-                            UsernamePasswordAuthenticationToken(
-                                authenticationRequest.emailAddress.lowercase(),
-                                authenticationRequest.password,
-                            )
+            val authentication =
+                try {
+                    authManager.authenticate(
+                        UsernamePasswordAuthenticationToken(
+                            authenticationRequest.emailAddress.lowercase(),
+                            authenticationRequest.password,
                         )
-                    } catch (ex: DisabledException) {
-                        return ResourceError.NotAllowedError().left()
-                    } catch (ex: LockedException) {
-                        return ResourceError.NotAllowedError().left()
-                    } catch (ex: BadCredentialsException) {
-                        return ResourceError.UnauthorizedError().left()
-                    }
+                    )
+                } catch (ex: DisabledException) {
+                    return ResourceError.NotAllowedError().left()
+                } catch (ex: LockedException) {
+                    return ResourceError.NotAllowedError().left()
+                } catch (ex: BadCredentialsException) {
+                    return ResourceError.UnauthorizedError().left()
+                }
 
-                val user = authentication.principal as UserDetails
+            val user = authentication.principal as UserDetails
 
-                val accessToken = createAccessToken(user)
-                val refreshToken = createRefreshToken(user)
+            val accessToken = createAccessToken(user)
+            val refreshToken = createRefreshToken(user)
 
-                AuthenticationResponse(accessToken = accessToken, refreshToken = refreshToken)
-            }
+            AuthenticationResponse(accessToken = accessToken, refreshToken = refreshToken)
+        }
             .onLeft {
                 logger.error {
                     "An unexpected error occurred: ${it.message}, and the stackTrace is: ${it.stackTraceToString()}"
@@ -155,43 +156,45 @@ class AuthenticationService(
         refreshTokenRequest: RefreshTokenRequest
     ): Either<ResourceError, AuthenticationResponse> {
         return Either.catch {
-                val userId =
-                    try {
-                        tokenService.extractUserId(refreshTokenRequest.refreshToken)
-                    } catch (ex: ExpiredJwtException) {
-                        return ResourceError.UnauthorizedError(ex.message ?: "Expired token").left()
-                    }
+            val userId =
+                try {
+                    tokenService.extractUserId(refreshTokenRequest.refreshToken)
+                } catch (ex: ExpiredJwtException) {
+                    return ResourceError.UnauthorizedError(ex.message ?: "Expired token").left()
+                }
 
-                userId.let { user ->
-                    val currentUserDetails = userDetailsService.loadUserByUserId(user)
-                    val refreshTokenOptional =
-                        refreshTokenRepository.findById(refreshTokenRequest.refreshToken)
+            userId.let { user ->
+                val currentUserDetails = userDetailsService.loadUserByUserId(user)
+                val refreshTokenOptional =
+                    refreshTokenRepository.findById(refreshTokenRequest.refreshToken)
 
-                    return when (refreshTokenOptional.isPresent) {
-                        true -> {
-                            val refreshToken = refreshTokenOptional.get()
-                            when (currentUserDetails.username == refreshToken.userId) {
-                                true -> {
-                                    refreshTokenRepository.delete(refreshToken)
-                                    val newAccessToken = createAccessToken(currentUserDetails)
-                                    val newRefreshToken = createRefreshToken(currentUserDetails)
-                                    AuthenticationResponse(
-                                            accessToken = newAccessToken,
-                                            refreshToken = newRefreshToken,
-                                        )
-                                        .right()
-                                }
-                                false -> {
-                                    ResourceError.UnauthorizedError().left()
-                                }
+                return when (refreshTokenOptional.isPresent) {
+                    true -> {
+                        val refreshToken = refreshTokenOptional.get()
+                        when (currentUserDetails.username == refreshToken.userId) {
+                            true -> {
+                                refreshTokenRepository.delete(refreshToken)
+                                val newAccessToken = createAccessToken(currentUserDetails)
+                                val newRefreshToken = createRefreshToken(currentUserDetails)
+                                AuthenticationResponse(
+                                    accessToken = newAccessToken,
+                                    refreshToken = newRefreshToken,
+                                )
+                                    .right()
+                            }
+
+                            false -> {
+                                ResourceError.UnauthorizedError().left()
                             }
                         }
-                        false -> {
-                            ResourceError.UnauthorizedError().left()
-                        }
+                    }
+
+                    false -> {
+                        ResourceError.UnauthorizedError().left()
                     }
                 }
             }
+        }
             .onLeft {
                 logger.error {
                     "An unexpected error occurred: ${it.message}, and the stackTrace is: ${it.stackTraceToString()}"
@@ -231,56 +234,51 @@ class AuthenticationService(
     @Transactional
     fun updateProfile(
         request: UpdateProfileRequest,
-        authentication: Authentication
+        userId: String
     ): Either<ResourceError, Unit> {
         return Either.catch {
+            if (!request.isValid().first) {
+                return@catch request.isValid().second?.let {
+                    ResourceError.BadRequestError(it).left()
+                } ?: ResourceError.BadRequestError().left()
+            }
 
-                if (!request.isValid().first) {
-                    return request.isValid().second?.let {
-                        ResourceError.BadRequestError(it).left()
-                    } ?: ResourceError.BadRequestError().left()
-                }
+            val currentUser = userRepository.findById(userId).orElseThrow {
+                UsernameNotFoundException("User with userId: $userId not found")
+            }
 
-                val userId = extractUserIdFromAuth(authentication)
+            val normalizedEmail = request.emailAddress.trim().lowercase()
+            val existingUserOptional = userRepository.findByEmailAddress(normalizedEmail)
 
-                val userOptional = userRepository.findById(userId)
-                return when (userOptional.isPresent) {
-                    false -> {
-                        ResourceError.NotFoundError(userId, "User").left()
-                    }
-                    true -> {
-                        val currentUser = userOptional.get()
+            if (existingUserOptional.isPresent && existingUserOptional.get().userId != userId) {
+                return@catch ResourceError.ConflictError(
+                    normalizedEmail,
+                    "The Email",
+                    message = "The Email: $normalizedEmail is already registered to a different account"
+                ).left()
+            }
 
-                        if (request.emailAddress != null) {
-                            val normalizedEmail = request.emailAddress.trim().lowercase()
-                            val existingUserOptional = userRepository.findByEmailAddress(normalizedEmail)
+            val updatedUser = currentUser.copy(
+                name = request.name?.trim() ?: currentUser.name,
+                emailAddress = request.emailAddress?.trim()?.lowercase() ?: currentUser.emailAddress,
+                password = request.password?.let { encoder.encode(it.trim()) } ?: currentUser.password
+            )
 
-                            if (existingUserOptional.isPresent && existingUserOptional.get().userId != userId) {
-                                return ResourceError.ConflictError(
-                                    normalizedEmail,
-                                    "The Email",
-                                    message = "The Email: $normalizedEmail is already registered to a different account"
-                                ).left()
-                            }
+            userRepository.save(updatedUser)
+            Unit.right()
+        }
+            .mapLeft { ex ->
+                when (ex) {
+                    is UsernameNotFoundException -> ResourceError.NotFoundError(userId, "User")
+                    else -> {
+                        logger.error {
+                            "An unexpected error occurred: ${ex.message}, and the stackTrace is: ${ex.stackTraceToString()}"
                         }
-
-                        val updatedUser = currentUser.copy(
-                            name = request.name?.trim() ?: currentUser.name,
-                            emailAddress = request.emailAddress?.trim()?.lowercase() ?: currentUser.emailAddress,
-                            password = request.password?.let { encoder.encode(it.trim()) } ?: currentUser.password
-                        )
-
-                        userRepository.save(updatedUser)
-                        Unit.right()
+                        ResourceError.InternalError()
                     }
                 }
             }
-            .onLeft {
-                logger.error {
-                    "An unexpected error occurred: ${it.message}, and the stackTrace is: ${it.stackTraceToString()}"
-                }
-            }
-            .mapLeft { ResourceError.InternalError() }
+            .flatMap { it }
     }
 
     fun extractUserIdFromAuth(authentication: Authentication): String {

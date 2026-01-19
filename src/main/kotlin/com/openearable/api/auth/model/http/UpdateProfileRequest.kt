@@ -9,23 +9,20 @@ import org.passay.RuleResult
 import org.passay.WhitespaceRule
 
 data class UpdateProfileRequest(
-    @JsonProperty("name") val name: String?,
-    @field:ValidEmail @JsonProperty("emailAddress") val emailAddress: String?,
-    @JsonProperty("password") val password: String?,
+    @JsonProperty("name") val name: String,
+    @field:ValidEmail @JsonProperty("emailAddress") val emailAddress: String,
+    @JsonProperty("password") val password: String,
 ) {
     fun isValid(): Pair<Boolean, String?> {
-        if (name != null && !nameIsValid(name)) {
+        if (!nameIsValid(name)) {
             return Pair(false, "Username is invalid")
         }
 
-        // Validate password if provided
-        if (password != null) {
-            val validator = PasswordValidator(LengthRule(8, 30), WhitespaceRule())
-            val result: RuleResult = validator.validate(PasswordData(password))
+        val validator = PasswordValidator(LengthRule(8, 30), WhitespaceRule())
+        val result: RuleResult = validator.validate(PasswordData(password))
 
-            if (!result.isValid) {
-                return Pair(false, validator.getMessages(result)[0])
-            }
+        if (!result.isValid) {
+            return Pair(false, validator.getMessages(result)[0])
         }
 
         return Pair(true, null)
