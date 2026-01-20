@@ -238,7 +238,9 @@ class AuthenticationService(
     ): Either<ResourceError, Unit> {
         return Either.catch {
             if (!request.isValid().first) {
-                throw IllegalArgumentException(request.isValid().second ?: "Invalid request")
+                return@catch request.isValid().second?.let {
+                    ResourceError.BadRequestError(it).left()
+                } ?: ResourceError.BadRequestError().left()
             }
 
             val currentUser = userRepository.findById(userId).orElseThrow {
@@ -249,24 +251,34 @@ class AuthenticationService(
             val existingUserOptional = userRepository.findByEmailAddress(normalizedEmail)
 
             if (existingUserOptional.isPresent && existingUserOptional.get().userId != userId) {
-                throw IllegalStateException("The Email: $normalizedEmail is already registered to a different account")
+                return@catch ResourceError.ConflictError(
+                    normalizedEmail,
+                    "The Email",
+                    message = "The Email: $normalizedEmail is already registered to a different account"
+                ).left()
             }
 
             val updatedUser = currentUser.copy(
-                name = request.name.trim(),
-                emailAddress = request.emailAddress.trim().lowercase(),
-                password = encoder.encode(request.password.trim())
+                name = request.name?.trim() ?: currentUser.name,
+                emailAddress = request.emailAddress?.trim()?.lowercase() ?: currentUser.emailAddress,
+                password = request.password?.let { encoder.encode(it.trim()) } ?: currentUser.password
             )
 
             userRepository.save(updatedUser)
-            Unit
+            Unit.right()
         }
-            .onLeft {
-                logger.error {
-                    "An unexpected error occurred: ${it.message}, and the stackTrace is: ${it.stackTraceToString()}"
+            .mapLeft { ex ->
+                when (ex) {
+                    is UsernameNotFoundException -> ResourceError.NotFoundError(userId, "User")
+                    else -> {
+                        logger.error {
+                            "An unexpected error occurred: ${ex.message}, and the stackTrace is: ${ex.stackTraceToString()}"
+                        }
+                        ResourceError.InternalError()
+                    }
                 }
             }
-            .mapLeft { ResourceError.InternalError() }
+            .flatMap { it }
     }
 
     fun extractUserIdFromAuth(authentication: Authentication): String {
