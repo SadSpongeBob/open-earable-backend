@@ -11,6 +11,7 @@ import com.openearable.api.auth.model.http.AuthenticationRequest
 import com.openearable.api.auth.model.http.AuthenticationResponse
 import com.openearable.api.auth.model.http.RefreshTokenRequest
 import com.openearable.api.auth.model.http.SignUpRequest
+import com.openearable.api.auth.model.http.UpdateProfileRequest
 import com.openearable.api.common.model.error.ResourceError
 import com.openearable.api.user.interfaces.out.UserRepository
 import com.openearable.api.user.model.mapper.UserMapper
@@ -82,6 +83,7 @@ class AuthenticationService(
 
                         AuthenticationResponse(accessToken, refreshToken).right()
                     }
+
                     true -> {
                         ResourceError.ConflictError(
                                 email,
@@ -180,11 +182,13 @@ class AuthenticationService(
                                         )
                                         .right()
                                 }
+
                                 false -> {
                                     ResourceError.UnauthorizedError().left()
                                 }
                             }
                         }
+
                         false -> {
                             ResourceError.UnauthorizedError().left()
                         }
@@ -206,19 +210,78 @@ class AuthenticationService(
      */
     fun resetPassword(emailAddress: String): Either<ResourceError, Unit> {
         return Either.catch {
-            val user = userDetailsService.loadUserByUsername(emailAddress)
-            val authToken = createAccessToken(user)
-            emailClient.sendEmail(emailAddress, authToken)
-            Unit.right()
-        }.mapLeft { ex ->
-            when (ex) {
-                is UsernameNotFoundException -> ResourceError.NotFoundError(emailAddress, "User with email address")
-                else -> {
-                    logger.error { "An unexpected error occurred: ${ex.message}, and the stackTrace is: ${ex.stackTraceToString()}" }
-                    ResourceError.InternalError()
+                val user = userDetailsService.loadUserByUsername(emailAddress)
+                val authToken = createAccessToken(user)
+                emailClient.sendEmail(emailAddress, authToken)
+                Unit.right()
+            }
+            .mapLeft { ex ->
+                when (ex) {
+                    is UsernameNotFoundException ->
+                        ResourceError.NotFoundError(emailAddress, "User with email address")
+                    else -> {
+                        logger.error {
+                            "An unexpected error occurred: ${ex.message}, and the stackTrace is: ${ex.stackTraceToString()}"
+                        }
+                        ResourceError.InternalError()
+                    }
                 }
             }
-        }.flatMap { it }
+            .flatMap { it }
+    }
+
+    /**
+     * Updates the authenticated user's profile (name, email, password).
+     *
+     * @see UpdateProfileRequest
+     * @author mayasjain
+     */
+    @Transactional
+    fun updateProfile(request: UpdateProfileRequest, userId: String): Either<ResourceError, Unit> {
+        return Either.catch {
+                if (!request.isValid().first) {
+                    return@catch request.isValid().second?.let {
+                        ResourceError.BadRequestError(it).left()
+                    } ?: ResourceError.BadRequestError().left()
+                }
+
+                val currentUser =
+                    userRepository.findById(userId).orElseThrow {
+                        UsernameNotFoundException("User with userId: $userId not found")
+                    }
+
+                val normalizedEmail = request.emailAddress.trim().lowercase()
+                val existingUserOptional = userRepository.findByEmailAddress(normalizedEmail)
+
+                if (existingUserOptional.isPresent && existingUserOptional.get().userId != userId) {
+                    return@catch ResourceError.ConflictError(
+                            normalizedEmail,
+                            "The Email",
+                            message =
+                                "The Email: $normalizedEmail is already registered to a different account",
+                        )
+                        .left()
+                }
+
+                val updatedUser =
+                    currentUser.copy(
+                        name = request.name.trim(),
+                        emailAddress = request.emailAddress.trim().lowercase(),
+                        password =
+                            request.password.let { encoder.encode(it.trim()) }
+                                ?: currentUser.password,
+                    )
+
+                userRepository.save(updatedUser)
+                Unit.right()
+            }
+            .onLeft {
+                logger.error {
+                    "An unexpected error occurred: ${it.message}, and the stackTrace is: ${it.stackTraceToString()}"
+                }
+            }
+            .mapLeft { ResourceError.InternalError() }
+            .flatMap { it }
     }
 
     fun extractUserIdFromAuth(authentication: Authentication): String {

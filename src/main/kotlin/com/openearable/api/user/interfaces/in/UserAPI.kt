@@ -48,6 +48,6 @@ class UserAPI(
         val userId = authenticationService.extractUserIdFromAuth(authentication)
         return userService
             .removePhoto(userId)
-            .fold(ifLeft = { RestResponse.ko(it) }, ifRight = { RestResponse.deleted(it) })
+            .fold(ifLeft = { RestResponse.ko(it) }, ifRight = { RestResponse.noContent(it) })
     }
 }
