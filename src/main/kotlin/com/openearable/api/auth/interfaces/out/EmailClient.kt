@@ -8,7 +8,7 @@ import org.springframework.stereotype.Component
 @Component
 class EmailClient(
     private val emailSender: JavaMailSender,
-    @Value("\${spring.mail.username}") private val fromAddress: String,
+    @Value("\${spring.mail.from}") private val fromAddress: String,
     @Value("\${auth.email.redirectBase}") private val redirectBaseUrl: String
 ) {
     fun sendEmail(emailAddress: String, token: String) {
