@@ -17,7 +17,7 @@ sealed class RestResponse(body: Any, open val status: HttpStatus) :
                 error.resolveHttpErrorResponse(error),
             )
 
-        fun deleted(data: Any) =
+        fun noContent(data: Any) =
             SuccessfulResponse(HttpResponseWrapper(data), HttpStatus.NO_CONTENT)
     }
 
