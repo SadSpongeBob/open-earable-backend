@@ -9,6 +9,7 @@ import jakarta.validation.Valid
 import org.springframework.http.MediaType
 import org.springframework.security.core.Authentication
 import org.springframework.web.bind.annotation.DeleteMapping
+import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
@@ -21,6 +22,14 @@ class UserAPI(
     private val authenticationService: AuthenticationService,
     private val userService: UserService,
 ) {
+    @GetMapping
+    fun getUser(authentication: Authentication): RestResponse {
+        val userId = authenticationService.extractUserIdFromAuth(authentication)
+        return userService
+            .getUser(userId)
+            .fold(ifLeft = { RestResponse.ko(it) }, ifRight = { RestResponse.ok(it) })
+    }
+
     @PostMapping("/photo", consumes = [MediaType.APPLICATION_JSON_VALUE])
     fun uploadNewPhoto(
         @RequestBody(required = true) @Valid request: UploadPhotoRequest,
@@ -48,6 +57,14 @@ class UserAPI(
         val userId = authenticationService.extractUserIdFromAuth(authentication)
         return userService
             .removePhoto(userId)
+            .fold(ifLeft = { RestResponse.ko(it) }, ifRight = { RestResponse.noContent(it) })
+    }
+
+    @DeleteMapping
+    fun deleteUser(authentication: Authentication): RestResponse {
+        val userId = authenticationService.extractUserIdFromAuth(authentication)
+        return userService
+            .deleteUser(userId)
             .fold(ifLeft = { RestResponse.ko(it) }, ifRight = { RestResponse.noContent(it) })
     }
 }

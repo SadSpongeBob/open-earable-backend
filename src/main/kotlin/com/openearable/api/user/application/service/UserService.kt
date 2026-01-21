@@ -5,6 +5,8 @@ import arrow.core.flatMap
 import arrow.core.left
 import arrow.core.right
 import com.openearable.api.common.model.error.ResourceError
+import com.openearable.api.project.interfaces.out.ProjectRepository
+import com.openearable.api.recording.interfaces.out.RecordingRepository
 import com.openearable.api.storage.interfaces.out.StorageClient
 import com.openearable.api.storage.model.utils.S3KeyFactory
 import com.openearable.api.user.interfaces.out.UserRepository
@@ -23,6 +25,8 @@ private val logger = KotlinLogging.logger {}
 class UserService(
     private val userRepository: UserRepository,
     private val storageClient: StorageClient,
+    private val projectRepository: ProjectRepository,
+    private val recordingRepository: RecordingRepository,
 ) {
     fun uploadNewPhoto(
         request: UploadPhotoRequest,
@@ -92,5 +96,77 @@ class UserService(
                 }
             }
             .mapLeft { ResourceError.InternalError() }
+    }
+
+    fun getUser(userId: String): Either<ResourceError, UserDto> {
+        return Either.catch {
+                val user =
+                    userRepository.findById(userId).orElseThrow {
+                        UsernameNotFoundException("User with userId: $userId not found")
+                    }
+
+                val photoUrl = user.pictureKey?.let { key -> storageClient.generateGetUrl(key) }
+                UserMapper.mapEntityToDto(user, photoUrl).right()
+            }
+            .onLeft {
+                logger.error {
+                    "An unexpected error occurred: ${it.message}, and the stackTrace is: ${it.stackTraceToString()}"
+                }
+            }
+            .mapLeft { ResourceError.InternalError() }
+            .flatMap { it }
+    }
+
+    fun deleteUser(userId: String): Either<ResourceError, Unit> {
+        return Either.catch {
+                val userOptional = userRepository.findById(userId)
+                if (!userOptional.isPresent) {
+                    return@catch ResourceError.NotFoundError(userId, "User with userId")
+                        .left()
+                }
+                val user = userOptional.get()
+
+                val ownedProjects = projectRepository.findAllByOwnerId(userId)
+                ownedProjects.forEach { project ->
+                    val recordings = recordingRepository.findAllById(project.recordingIds)
+
+                    recordings.forEach { recording ->
+                        storageClient.deleteFile(recording.video.key)
+                        recording.thumbnailKey?.let { storageClient.deleteFile(it) }
+
+                        recording.sensors.forEach { sensor ->
+                            storageClient.deleteFile(sensor.file.key)
+                        }
+                    }
+
+                    recordingRepository.deleteAll(recordings)
+                    projectRepository.delete(project)
+                }
+
+                val orphanedRecordings = recordingRepository.findAllByUserId(userId)
+                    .filter { it.projectId == null }
+
+                orphanedRecordings.forEach { recording ->
+                    storageClient.deleteFile(recording.video.key)
+                    recording.thumbnailKey?.let { storageClient.deleteFile(it) }
+
+                    recording.sensors.forEach { sensor ->
+                        storageClient.deleteFile(sensor.file.key)
+                    }
+                }
+
+                recordingRepository.deleteAll(orphanedRecordings)
+
+                user.pictureKey?.let { storageClient.deleteFile(it) }
+
+                userRepository.delete(user).right()
+            }
+            .onLeft {
+                logger.error {
+                    "An unexpected error occurred: ${it.message}, and the stackTrace is: ${it.stackTraceToString()}"
+                }
+            }
+            .mapLeft { ResourceError.InternalError() }
+            .flatMap { it }
     }
 }
