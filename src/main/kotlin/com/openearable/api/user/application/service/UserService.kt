@@ -121,8 +121,7 @@ class UserService(
         return Either.catch {
                 val userOptional = userRepository.findById(userId)
                 if (!userOptional.isPresent) {
-                    return@catch ResourceError.NotFoundError(userId, "User with userId")
-                        .left()
+                    return@catch ResourceError.NotFoundError(userId, "User with userId").left()
                 }
                 val user = userOptional.get()
 
@@ -143,8 +142,8 @@ class UserService(
                     projectRepository.delete(project)
                 }
 
-                val orphanedRecordings = recordingRepository.findAllByUserId(userId)
-                    .filter { it.projectId == null }
+                val orphanedRecordings =
+                    recordingRepository.findAllByUserId(userId).filter { it.projectId == null }
 
                 orphanedRecordings.forEach { recording ->
                     storageClient.deleteFile(recording.video.key)
