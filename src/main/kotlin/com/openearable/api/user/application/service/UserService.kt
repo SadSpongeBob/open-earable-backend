@@ -5,7 +5,9 @@ import arrow.core.flatMap
 import arrow.core.left
 import arrow.core.right
 import com.openearable.api.common.model.error.ResourceError
+import com.openearable.api.project.application.service.ProjectService
 import com.openearable.api.project.interfaces.out.ProjectRepository
+import com.openearable.api.recording.application.service.RecordingService
 import com.openearable.api.recording.interfaces.out.RecordingRepository
 import com.openearable.api.storage.interfaces.out.StorageClient
 import com.openearable.api.storage.model.utils.S3KeyFactory
@@ -27,6 +29,8 @@ class UserService(
     private val storageClient: StorageClient,
     private val projectRepository: ProjectRepository,
     private val recordingRepository: RecordingRepository,
+    private val projectService: ProjectService,
+    private val recordingService: RecordingService,
 ) {
     fun uploadNewPhoto(
         request: UploadPhotoRequest,
@@ -119,42 +123,26 @@ class UserService(
 
     fun deleteUser(userId: String): Either<ResourceError, Unit> {
         return Either.catch {
-                val userOptional = userRepository.findById(userId)
-                if (!userOptional.isPresent) {
-                    return@catch ResourceError.NotFoundError(userId, "User with userId").left()
-                }
-                val user = userOptional.get()
+                val user =
+                    userRepository.findById(userId).orElseThrow {
+                        UsernameNotFoundException("User with userId: $userId not found")
+                    }
 
                 val ownedProjects = projectRepository.findAllByOwnerId(userId)
                 ownedProjects.forEach { project ->
-                    val recordings = recordingRepository.findAllById(project.recordingIds)
-
-                    recordings.forEach { recording ->
-                        storageClient.deleteFile(recording.video.key)
-                        recording.thumbnailKey?.let { storageClient.deleteFile(it) }
-
-                        recording.sensors.forEach { sensor ->
-                            storageClient.deleteFile(sensor.file.key)
-                        }
+                    projectService.deleteProject(project.projectId, userId).mapLeft {
+                        throw Exception(it.toString())
                     }
-
-                    recordingRepository.deleteAll(recordings)
-                    projectRepository.delete(project)
                 }
 
                 val orphanedRecordings =
                     recordingRepository.findAllByUserId(userId).filter { it.projectId == null }
 
                 orphanedRecordings.forEach { recording ->
-                    storageClient.deleteFile(recording.video.key)
-                    recording.thumbnailKey?.let { storageClient.deleteFile(it) }
-
-                    recording.sensors.forEach { sensor ->
-                        storageClient.deleteFile(sensor.file.key)
+                    recordingService.deleteRecording(recording.recordingId, userId).mapLeft {
+                        throw Exception(it.toString())
                     }
                 }
-
-                recordingRepository.deleteAll(orphanedRecordings)
 
                 user.pictureKey?.let { storageClient.deleteFile(it) }
 
