@@ -130,8 +130,23 @@ class UserService(
 
                 val ownedProjects = projectRepository.findAllByOwnerId(userId)
                 ownedProjects.forEach { project ->
-                    projectService.deleteProject(project.projectId, userId).mapLeft {
-                        throw Exception(it.toString())
+                    projectService.deleteProject(project.projectId, userId).onLeft {
+                        return@catch ResourceError.InternalError(
+                                "Project with projectId: ${project.projectId} could not be deleted"
+                            )
+                            .left()
+                    }
+                }
+
+                val participatingProjects = projectRepository.findAllByUserId(userId)
+                participatingProjects.forEach { project ->
+                    project.users = project.users.filter { it.userId != userId }
+                    try {
+                        projectRepository.save(project)
+                    } catch (e: Exception) {
+                        logger.warn {
+                            "Failed to remove user from project with projectId: ${project.projectId}. Error: ${e.message}. This can be cleaned up later."
+                        }
                     }
                 }
 
@@ -139,8 +154,10 @@ class UserService(
                     recordingRepository.findAllByUserId(userId).filter { it.projectId == null }
 
                 orphanedRecordings.forEach { recording ->
-                    recordingService.deleteRecording(recording.recordingId, userId).mapLeft {
-                        throw Exception(it.toString())
+                    recordingService.deleteRecording(recording.recordingId, userId).onLeft {
+                        logger.warn {
+                            "Failed to delete orphaned recording with recordingId: ${recording.recordingId} for userId: $userId. Error: $it. This can be cleaned up later."
+                        }
                     }
                 }
 
