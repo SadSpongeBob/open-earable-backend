@@ -55,4 +55,4 @@ auth:
     accessTokenExpiration: 86400000
     refreshTokenExpiration: 86400000
   email:
-    redirectBase: "open-earable://reset-password?token="
+    redirectBase: "open-earable://app/reset-password?token="
