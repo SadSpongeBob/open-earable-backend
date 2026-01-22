@@ -235,26 +235,21 @@ class ProjectService(
 
                         val savedProject = projectRepository.save(duplicatedEntity)
 
-                        if (originalProject.recordingIds.isNotEmpty()) {
-                            val duplicateResult =
-                                recordingService.duplicateRecordings(
-                                    DuplicateRecordingRequest(
-                                        recordingIds = originalProject.recordingIds,
-                                        projectId = savedProject.projectId,
-                                    ),
-                                    userId,
-                                )
+                        // Duplicate recordings if original project has any
+                        val duplicateRecordingsResult =
+                            duplicateProjectRecordings(
+                                originalProject.recordingIds,
+                                savedProject.projectId,
+                                userId,
+                            )
 
-                            when (duplicateResult) {
-                                is Either.Right -> {
-                                    val duplicatedRecordings = duplicateResult.value
-                                    savedProject.recordingIds =
-                                        duplicatedRecordings.map { it.recordingId }
-                                    projectRepository.save(savedProject)
-                                }
-                                is Either.Left -> {
-                                    return@catch duplicateResult.value.left()
-                                }
+                        when (duplicateRecordingsResult) {
+                            is Either.Right -> {
+                                savedProject.recordingIds = duplicateRecordingsResult.value
+                                projectRepository.save(savedProject)
+                            }
+                            is Either.Left -> {
+                                return@catch duplicateRecordingsResult.value.left()
                             }
                         }
 
@@ -280,11 +275,43 @@ class ProjectService(
     }
 
     fun moveRecordings(
-        sourceProjectId: String,
         request: MoveRecordingRequest,
         userId: String,
     ): Either<ResourceError, ProjectDto> {
         return Either.catch {
+                // Step 1: Validate that all recordings exist
+                val recordingsToMove =
+                    recordingRepository.findAllById(request.recordingIds).toList()
+                if (recordingsToMove.size != request.recordingIds.size) {
+                    return@catch ResourceError.NotFoundError(
+                            "recordings",
+                            "Some",
+                            "in the database",
+                        )
+                        .left()
+                }
+
+                // Step 2: Validate that all recordings belong to the same source project
+                val sourceProjectIds = recordingsToMove.mapNotNull { it.projectId }.distinct()
+                if (sourceProjectIds.isEmpty()) {
+                    return@catch ResourceError.NotFoundError(
+                            request.recordingIds.joinToString(","),
+                            "Recordings",
+                            "do not belong to any project"
+                        )
+                        .left()
+                }
+                if (sourceProjectIds.size > 1) {
+                    return@catch ResourceError.NotFoundError(
+                            request.recordingIds.joinToString(","),
+                            "Recordings",
+                            "do not all belong to the same source project"
+                        )
+                        .left()
+                }
+
+                // Step 3: Validate source project exists and user has write access
+                val sourceProjectId = sourceProjectIds.first()
                 val sourceProjectOptional = projectRepository.findById(sourceProjectId)
                 if (sourceProjectOptional.isEmpty) {
                     return@catch ResourceError.NotFoundError(
@@ -302,6 +329,7 @@ class ProjectService(
                         .left()
                 }
 
+                // Step 3: Validate target project exists and user has write access
                 val targetProjectOptional = projectRepository.findById(request.targetProjectId)
                 if (targetProjectOptional.isEmpty) {
                     return@catch ResourceError.NotFoundError(
@@ -319,34 +347,34 @@ class ProjectService(
                         .left()
                 }
 
-                val recordingsToMove =
-                    recordingRepository.findAllById(request.recordingIds).toList()
-                if (recordingsToMove.size != request.recordingIds.size) {
-                    return@catch ResourceError.BadRequestError("Some recordings were not found")
-                        .left()
-                }
-
-                val invalidRecordings = recordingsToMove.filter { it.projectId != sourceProjectId }
-                if (invalidRecordings.isNotEmpty()) {
-                    return@catch ResourceError.BadRequestError(
-                            "Some recordings don't belong to the source project"
+                // Step 4: Check if recordings are already in target project
+                val alreadyInTarget = recordingsToMove.any { it.projectId == request.targetProjectId }
+                if (alreadyInTarget) {
+                    return@catch ResourceError.ConflictError(
+                            request.recordingIds.joinToString(","),
+                            "Recordings",
+                            "are already in the target project",
                         )
                         .left()
                 }
 
+                // Step 5: Update recordings with target project ID
                 val updatedRecordings =
                     recordingsToMove.map { it.copy(projectId = request.targetProjectId) }
                 recordingRepository.saveAll(updatedRecordings)
 
+                // Step 6a: Remove recordings from source project
                 sourceProject.recordingIds =
                     sourceProject.recordingIds.filter { !request.recordingIds.contains(it) }
                 projectRepository.save(sourceProject)
 
+                // Step 6b: Add recordings to target project
                 val newRecordingIds = targetProject.recordingIds.toMutableList()
                 newRecordingIds.addAll(request.recordingIds)
                 targetProject.recordingIds = newRecordingIds
                 projectRepository.save(targetProject)
 
+                // Step 7: Load and return target project with all recordings and their thumbnail URLs
                 val recordings = getAllRecordings(targetProject.recordingIds)
                 ProjectMapper.mapEntityToDto(targetProject, recordings).right()
             }
@@ -384,5 +412,22 @@ class ProjectService(
     private fun ProjectEntity.hasWriteAccess(userId: String): Boolean {
         val user = this.users.find { it.userId == userId }
         return user != null && user.role != ProjectEntity.ProjectRole.VIEWER
+    }
+
+    private fun duplicateProjectRecordings(
+        recordingIds: List<String>,
+        targetProjectId: String,
+        userId: String,
+    ): Either<ResourceError, List<String>> {
+        if (recordingIds.isEmpty()) {
+            return emptyList<String>().right()
+        }
+
+        return recordingService
+            .duplicateRecordings(
+                DuplicateRecordingRequest(recordingIds = recordingIds, projectId = targetProjectId),
+                userId,
+            )
+            .map { duplicatedRecordings -> duplicatedRecordings.map { it.recordingId } }
     }
 }

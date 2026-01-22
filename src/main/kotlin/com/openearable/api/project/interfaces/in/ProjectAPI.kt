@@ -94,15 +94,14 @@ class ProjectAPI(
             .fold(ifLeft = { RestResponse.ko(it) }, ifRight = { RestResponse.created(it) })
     }
 
-    @PutMapping("/{projectId}/recording", consumes = [MediaType.APPLICATION_JSON_VALUE])
+    @PutMapping("/recording", consumes = [MediaType.APPLICATION_JSON_VALUE])
     fun moveRecordings(
-        @PathVariable(required = true) projectId: String,
         @RequestBody(required = true) @Valid request: MoveRecordingRequest,
         authentication: Authentication,
     ): RestResponse {
         val userId = authenticationService.extractUserIdFromAuth(authentication)
         return projectService
-            .moveRecordings(projectId, request, userId)
+            .moveRecordings(request, userId)
             .fold(ifLeft = { RestResponse.ko(it) }, ifRight = { RestResponse.ok(it) })
     }
 }
