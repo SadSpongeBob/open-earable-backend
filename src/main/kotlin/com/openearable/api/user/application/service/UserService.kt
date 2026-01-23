@@ -141,13 +141,7 @@ class UserService(
                 val participatingProjects = projectRepository.findAllByUserId(userId)
                 participatingProjects.forEach { project ->
                     project.users = project.users.filter { it.userId != userId }
-                    try {
-                        projectRepository.save(project)
-                    } catch (e: Exception) {
-                        logger.warn {
-                            "Failed to remove user from project with projectId: ${project.projectId}. Error: ${e.message}. This can be cleaned up later."
-                        }
-                    }
+                    projectRepository.save(project)
                 }
 
                 val orphanedRecordings =
