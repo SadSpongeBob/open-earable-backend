@@ -268,8 +268,11 @@ class AuthenticationService(
                         name = request.name.trim(),
                         emailAddress = request.emailAddress.trim().lowercase(),
                         password =
-                            request.password.let { encoder.encode(it.trim()) }
-                                ?: currentUser.password,
+                            if (!request.password.isNullOrBlank()) {
+                                encoder.encode(request.password.trim())
+                            } else {
+                                currentUser.password
+                            },
                     )
 
                 userRepository.save(updatedUser)
