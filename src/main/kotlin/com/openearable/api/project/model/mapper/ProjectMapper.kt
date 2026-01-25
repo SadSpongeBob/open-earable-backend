@@ -55,4 +55,18 @@ object ProjectMapper {
             role = role,
             pictureUrl = pictureUrl,
         )
+
+    fun mapDuplicateProjectToEntity(duplicatedName: String, userId: String): ProjectEntity =
+        ProjectEntity(
+            projectName = duplicatedName,
+            users =
+                listOf(
+                    ProjectEntity.ProjectUser(
+                        userId = userId,
+                        role = ProjectEntity.ProjectRole.OWNER,
+                    )
+                ),
+            ownerId = userId,
+            recordingIds = emptyList(),
+        )
 }

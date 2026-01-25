@@ -4,5 +4,5 @@ import com.fasterxml.jackson.annotation.JsonProperty
 import jakarta.validation.constraints.NotEmpty
 
 data class DuplicateProjectRequest(
-    @JsonProperty("projectIds") @field:NotEmpty(message = "projectIds cannot be empty") val projectIds: List<String>
+    @JsonProperty("projectIds") val projectIds: List<String>
 )
