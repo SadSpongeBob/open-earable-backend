@@ -207,55 +207,36 @@ class ProjectService(
                 val duplicatedProjects = mutableListOf<ProjectMetadata>()
 
                 projectIds.forEach { projectId ->
-                    try {
-                        val projectOptional = projectRepository.findById(projectId)
-                        if (projectOptional.isPresent) {
-                            val originalProject = projectOptional.get()
+                    val projectOptional = projectRepository.findById(projectId)
+                    if (projectOptional.isPresent) {
+                        val originalProject = projectOptional.get()
 
-                            if (!originalProject.users.any { it.userId == userId }) {
+                        if (!originalProject.users.any { it.userId == userId }) {
+                            logger.warn {
+                                "User is not a member of project: $projectId. Skipping duplication."
+                            }
+                            return@forEach
+                        }
+
+                        val duplicateRecordingsResult =
+                            duplicateProjectRecordings(originalProject.recordingIds, null, userId)
+
+                        duplicateRecordingsResult.fold(
+                            ifLeft = { error ->
                                 logger.warn {
-                                    "User is not a member of project: $projectId. Skipping duplication."
+                                    "Failed to duplicate recordings for project: $projectId. Error: ${error.message}"
                                 }
                                 return@forEach
-                            }
-
-                            val duplicatedName =
-                                generateUniqueName(originalProject.projectName, userId)
-                            val duplicatedEntity =
-                                ProjectMapper.mapDuplicateProjectToEntity(duplicatedName, userId)
-
-                            val savedProject = projectRepository.save(duplicatedEntity)
-
-                            // Duplicate recordings if original project has any
-                            val duplicateRecordingsResult =
-                                duplicateProjectRecordings(
-                                    originalProject.recordingIds,
-                                    savedProject.projectId,
-                                    userId,
-                                )
-
-                            duplicateRecordingsResult.fold(
-                                ifLeft = { error ->
-                                    logger.warn {
-                                        "Failed to duplicate recordings for project: $projectId. Error: ${error.message}"
-                                    }
-                                    return@forEach
-                                },
-                                ifRight = { recordingIds ->
-                                    savedProject.recordingIds = recordingIds
-                                    projectRepository.save(savedProject)
-                                    duplicatedProjects.add(
-                                        ProjectMapper.mapEntityToMeta(savedProject)
-                                    )
-                                },
-                            )
-                        } else {
-                            logger.warn { "Project not found: $projectId. Skipping duplication." }
-                        }
-                    } catch (e: Exception) {
-                        logger.error(e) {
-                            "Unexpected error while duplicating project: $projectId. Continuing with remaining projects."
-                        }
+                            },
+                            ifRight = { recordingIds ->
+                                val duplicatedEntity =
+                                    ProjectMapper.duplicateEntity(originalProject, recordingIds)
+                                val savedProject = projectRepository.save(duplicatedEntity)
+                                duplicatedProjects.add(ProjectMapper.mapEntityToMeta(savedProject))
+                            },
+                        )
+                    } else {
+                        logger.warn { "Project not found: $projectId. Skipping duplication." }
                     }
                 }
 
@@ -275,8 +256,7 @@ class ProjectService(
         userId: String,
     ): Either<ResourceError, ProjectDto> {
         return Either.catch {
-                val recordingsToMove =
-                    recordingRepository.findAllById(request.recordingIds).toList()
+                val recordingsToMove = recordingRepository.findAllById(request.recordingIds)
 
                 val sourceProjectIds = recordingsToMove.mapNotNull { it.projectId }.distinct()
                 if (sourceProjectIds.isEmpty() || recordingsToMove.any { it.projectId == null }) {
@@ -331,27 +311,13 @@ class ProjectService(
                 recordingRepository.saveAll(recordingsToMove)
 
                 val movedRecordingIds = recordingsToMove.map { it.recordingId }
-                sourceProject.recordingIds =
-                    sourceProject.recordingIds.filter { !movedRecordingIds.contains(it) }
+                sourceProject.recordingIds = sourceProject.recordingIds.minus(movedRecordingIds)
                 projectRepository.save(sourceProject)
 
-                val newRecordingIds = targetProject.recordingIds.toMutableList()
-                newRecordingIds.addAll(recordingsToMove.map { it.recordingId })
-                targetProject.recordingIds = newRecordingIds
+                targetProject.recordingIds = targetProject.recordingIds.plus(movedRecordingIds)
                 projectRepository.save(targetProject)
 
-                val movedRecordingDtos =
-                    recordingsToMove.map { recording ->
-                        val thumbnailUrl =
-                            recording.thumbnailKey?.let { storageClient.generateGetUrl(it) }
-                        RecordingMapper.mapEntityToDto(recording, thumbnailUrl)
-                    }
-
-                val existingRecordingIds =
-                    targetProject.recordingIds.filter { !movedRecordingIds.contains(it) }
-                val existingRecordingDtos = getAllRecordings(existingRecordingIds)
-
-                val allRecordings = movedRecordingDtos + existingRecordingDtos
+                val allRecordings = getAllRecordings(targetProject.recordingIds)
                 ProjectMapper.mapEntityToDto(targetProject, allRecordings).right()
             }
             .onLeft {
@@ -365,16 +331,6 @@ class ProjectService(
 
     private fun existsByNameAndUserId(name: String, userId: String): Boolean {
         return projectRepository.findAllByUserId(userId).find { it.projectName == name } != null
-    }
-
-    private fun generateUniqueName(baseName: String, userId: String): String {
-        var uniqueName = "$baseName - Copy"
-        var counter = 1
-        while (existsByNameAndUserId(uniqueName, userId)) {
-            uniqueName = "$baseName - Copy ($counter)"
-            counter++
-        }
-        return uniqueName
     }
 
     private fun getAllRecordings(recordingIds: List<String>): List<RecordingDto> {
@@ -392,7 +348,7 @@ class ProjectService(
 
     private fun duplicateProjectRecordings(
         recordingIds: List<String>,
-        targetProjectId: String,
+        targetProjectId: String?,
         userId: String,
     ): Either<ResourceError, List<String>> {
         if (recordingIds.isEmpty()) {
