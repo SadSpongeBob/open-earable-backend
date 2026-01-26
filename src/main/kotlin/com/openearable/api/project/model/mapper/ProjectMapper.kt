@@ -56,17 +56,17 @@ object ProjectMapper {
             pictureUrl = pictureUrl,
         )
 
-    fun duplicateEntity(entity: ProjectEntity, recordingIds: List<String>): ProjectEntity =
+    fun duplicateEntity(entity: ProjectEntity, recordingIds: List<String>, newUserId: String): ProjectEntity =
         ProjectEntity(
             projectName = generateCopyName(entity.projectName),
             users =
                 listOf(
                     ProjectEntity.ProjectUser(
-                        userId = entity.users.first().userId,
+                        userId = newUserId,
                         role = ProjectEntity.ProjectRole.OWNER,
                     )
                 ),
-            ownerId = entity.ownerId,
+            ownerId = newUserId,
             recordingIds = recordingIds,
         )
     private fun generateCopyName(originalName: String): String = "$originalName (copy)"

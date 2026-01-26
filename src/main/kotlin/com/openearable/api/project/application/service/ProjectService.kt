@@ -218,8 +218,12 @@ class ProjectService(
                             return@forEach
                         }
 
+                        val duplicatedEntity =
+                            ProjectMapper.duplicateEntity(originalProject, emptyList(), userId)
+                        val savedProject = projectRepository.save(duplicatedEntity)
+
                         val duplicateRecordingsResult =
-                            duplicateProjectRecordings(originalProject.recordingIds, null, userId)
+                            duplicateProjectRecordings(originalProject.recordingIds, savedProject.projectId, userId)
 
                         duplicateRecordingsResult.fold(
                             ifLeft = { error ->
@@ -229,9 +233,8 @@ class ProjectService(
                                 return@forEach
                             },
                             ifRight = { recordingIds ->
-                                val duplicatedEntity =
-                                    ProjectMapper.duplicateEntity(originalProject, recordingIds)
-                                val savedProject = projectRepository.save(duplicatedEntity)
+                                savedProject.recordingIds = recordingIds
+                                projectRepository.save(savedProject)
                                 duplicatedProjects.add(ProjectMapper.mapEntityToMeta(savedProject))
                             },
                         )
@@ -259,7 +262,7 @@ class ProjectService(
                 val recordingsToMove = recordingRepository.findAllById(request.recordingIds)
 
                 val sourceProjectIds = recordingsToMove.mapNotNull { it.projectId }.distinct()
-                if (sourceProjectIds.isEmpty() || recordingsToMove.any { it.projectId == null }) {
+                if (sourceProjectIds.isEmpty()) {
                     return@catch ResourceError.BadRequestError(
                             "Recordings (${request.recordingIds.joinToString(",")}) do not belong to any project"
                         )
@@ -273,15 +276,10 @@ class ProjectService(
                 }
 
                 val sourceProjectId = sourceProjectIds.first()
-                val sourceProjectOptional = projectRepository.findById(sourceProjectId)
-                if (sourceProjectOptional.isEmpty) {
-                    return@catch ResourceError.NotFoundError(
-                            sourceProjectId,
-                            "Source project with projectId",
-                        )
-                        .left()
-                }
-                val sourceProject = sourceProjectOptional.get()
+                val sourceProject = projectRepository.findById(sourceProjectId)
+                    .orElseThrow {
+                        IllegalStateException("Source project with projectId '$sourceProjectId' must exist if recordings reference it")
+                    }
 
                 if (!sourceProject.hasWriteAccess(userId)) {
                     return@catch ResourceError.NotAllowedError(
