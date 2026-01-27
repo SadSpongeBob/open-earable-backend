@@ -38,7 +38,7 @@ object ProjectMapper {
         ProjectDto(
             projectId = entity.projectId,
             name = entity.projectName,
-            userIds = entity.users.map { it.userId },
+            users = entity.users.map { ProjectDto.User(userId = it.userId, role = it.role) },
             ownerId = entity.ownerId,
             recordings = recordings,
         )
