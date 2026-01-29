@@ -4,7 +4,6 @@ import com.openearable.api.auth.application.service.AuthenticationService
 import com.openearable.api.common.model.http.RestResponse
 import com.openearable.api.project.application.service.ProjectService
 import com.openearable.api.project.model.http.CreateProjectRequest
-import com.openearable.api.project.model.http.DuplicateProjectRequest
 import com.openearable.api.project.model.http.MoveRecordingRequest
 import com.openearable.api.project.model.http.UpdateProjectRequest
 import jakarta.validation.Valid
@@ -83,14 +82,14 @@ class ProjectAPI(
             .fold(ifLeft = { RestResponse.ko(it) }, ifRight = { RestResponse.noContent(it) })
     }
 
-    @PostMapping("/duplicate", consumes = [MediaType.APPLICATION_JSON_VALUE])
-    fun duplicateProjects(
-        @RequestBody(required = true) @Valid request: DuplicateProjectRequest,
+    @PostMapping("/{projectId}/duplicate", consumes = [MediaType.APPLICATION_JSON_VALUE])
+    fun duplicateProject(
+        @PathVariable("projectId", required = true) projectId: String,
         authentication: Authentication,
     ): RestResponse {
         val userId = authenticationService.extractUserIdFromAuth(authentication)
         return projectService
-            .duplicateProjects(request.projectIds, userId)
+            .duplicateProject(projectId, userId)
             .fold(ifLeft = { RestResponse.ko(it) }, ifRight = { RestResponse.created(it) })
     }
 
