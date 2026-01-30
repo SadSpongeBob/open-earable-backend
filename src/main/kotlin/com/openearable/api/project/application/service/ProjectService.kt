@@ -219,31 +219,19 @@ class ProjectService(
                         .left()
                 }
 
-                val duplicatedEntity =
-                    ProjectMapper.duplicateEntity(originalProject, emptyList(), userId)
-                val savedProject = projectRepository.save(duplicatedEntity)
+                duplicateProjectRecordings(originalProject.recordingIds, userId)
+                    .flatMap { recordingIds ->
+                        val duplicatedEntity =
+                            ProjectMapper.duplicateEntity(originalProject, recordingIds, userId)
+                        val savedProject = projectRepository.save(duplicatedEntity)
 
-                val duplicateRecordingsResult =
-                    duplicateProjectRecordings(
-                        originalProject.recordingIds,
-                        savedProject.projectId,
-                        userId,
-                    )
-
-                duplicateRecordingsResult.fold(
-                    ifLeft = { error ->
+                        ProjectMapper.mapEntityToMeta(savedProject).right()
+                    }
+                    .onLeft { error ->
                         logger.error {
                             "Failed to duplicate recordings for project: $projectId. Error: ${error.message}"
                         }
-                        return@catch error.left()
-                    },
-                    ifRight = { recordingIds ->
-                        savedProject.recordingIds = recordingIds
-                        val finalProject = projectRepository.save(savedProject)
-
-                        ProjectMapper.mapEntityToMeta(finalProject).right()
-                    },
-                )
+                    }
             }
             .onLeft {
                 logger.error {
@@ -257,7 +245,7 @@ class ProjectService(
     fun moveRecordings(
         request: MoveRecordingRequest,
         userId: String,
-    ): Either<ResourceError, ProjectDto> {
+    ): Either<ResourceError, List<RecordingDto>> {
         return Either.catch {
                 val recordingsToMove = recordingRepository.findAllById(request.recordingIds)
 
@@ -265,7 +253,6 @@ class ProjectService(
 
                 val sourceProjectIds = projectOwnedRecordings.mapNotNull { it.projectId }.distinct()
 
-                var sourceProject: ProjectEntity? = null
                 if (projectOwnedRecordings.isNotEmpty()) {
                     if (sourceProjectIds.size > 1) {
                         return@catch ResourceError.BadRequestError(
@@ -275,7 +262,7 @@ class ProjectService(
                     }
 
                     val sourceProjectId = sourceProjectIds.first()
-                    sourceProject =
+                    val sourceProject =
                         projectRepository.findById(sourceProjectId).orElseThrow {
                             IllegalStateException(
                                 "Source project with projectId '$sourceProjectId' must exist if recordings reference it"
@@ -299,15 +286,6 @@ class ProjectService(
                 if (request.targetProjectId == null) {
                     recordingsToMove.forEach { it.projectId = null }
                     recordingRepository.saveAll(recordingsToMove)
-                    if (sourceProject != null) {
-                        val allRecordings = getAllRecordings(sourceProject.recordingIds)
-                        ProjectMapper.mapEntityToDto(sourceProject, allRecordings).right()
-                    } else {
-                        return@catch ResourceError.BadRequestError(
-                                "Cannot move recordings to projectless when they are not from any project"
-                            )
-                            .left()
-                    }
                 } else {
                     val targetProjectOptional = projectRepository.findById(request.targetProjectId)
                     if (targetProjectOptional.isEmpty) {
@@ -332,10 +310,9 @@ class ProjectService(
                     targetProject.recordingIds =
                         targetProject.recordingIds.plus(recordingsToMove.map { it.recordingId })
                     projectRepository.save(targetProject)
-
-                    val allRecordings = getAllRecordings(targetProject.recordingIds)
-                    ProjectMapper.mapEntityToDto(targetProject, allRecordings).right()
                 }
+
+                mapRecordingEntitiesToDtos(recordingsToMove).right()
             }
             .onLeft {
                 logger.error {
@@ -352,7 +329,13 @@ class ProjectService(
 
     private fun getAllRecordings(recordingIds: List<String>): List<RecordingDto> {
         val recordings = recordingRepository.findAllById(recordingIds)
-        return recordings.map { recording ->
+        return mapRecordingEntitiesToDtos(recordings)
+    }
+
+    private fun mapRecordingEntitiesToDtos(
+        recordingEntities: Iterable<RecordingEntity>
+    ): List<RecordingDto> {
+        return recordingEntities.map { recording ->
             val thumbnailUrl = recording.thumbnailKey?.let { storageClient.generateGetUrl(it) }
             RecordingMapper.mapEntityToDto(recording, thumbnailUrl)
         }
@@ -365,40 +348,24 @@ class ProjectService(
 
     private fun duplicateProjectRecordings(
         recordingIds: List<String>,
-        targetProjectId: String?,
         userId: String,
     ): Either<ResourceError, List<String>> {
         if (recordingIds.isEmpty()) {
             return emptyList<String>().right()
         }
 
-        return Either.catch {
-                val recordings = recordingRepository.findAllById(recordingIds)
-                val recordingsFiltered =
-                    recordings.filter { it.uploadStatus == RecordingEntity.UploadStatus.COMPLETED }
+        val recordings = recordingRepository.findAllById(recordingIds)
+        val recordingsFiltered =
+            recordings.filter { it.uploadStatus == RecordingEntity.UploadStatus.COMPLETED }
 
-                val duplicatedRecordings =
-                    recordingsFiltered.map { recording ->
-                        duplicateRecording(recording, userId, targetProjectId)
-                    }
+        val duplicatedRecordings =
+            recordingsFiltered.map { recording -> duplicateRecording(recording, userId) }
 
-                recordingRepository.saveAll(duplicatedRecordings)
-                duplicatedRecordings.map { it.recordingId }.right()
-            }
-            .onLeft {
-                logger.error {
-                    "An unexpected error occurred: ${it.message}, and the stackTrace is: ${it.stackTraceToString()}"
-                }
-            }
-            .mapLeft { ResourceError.InternalError() }
-            .flatMap { it }
+        recordingRepository.saveAll(duplicatedRecordings)
+        return duplicatedRecordings.map { it.recordingId }.right()
     }
 
-    private fun duplicateRecording(
-        recording: RecordingEntity,
-        userId: String,
-        projectId: String?,
-    ): RecordingEntity {
+    private fun duplicateRecording(recording: RecordingEntity, userId: String): RecordingEntity {
         val recordingId = IdGenerator.generateId("rcd")
 
         val videoKey = S3KeyFactory.videoKey(userId, recordingId, recording.video.filename)
@@ -426,7 +393,7 @@ class ProjectService(
             sensors = sensors,
             video = video,
             thumbnailKey = thumbnailKey,
-            projectId = projectId,
+            projectId = null,
         )
     }
 }

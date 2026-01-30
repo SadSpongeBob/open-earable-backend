@@ -82,7 +82,7 @@ class ProjectAPI(
             .fold(ifLeft = { RestResponse.ko(it) }, ifRight = { RestResponse.noContent(it) })
     }
 
-    @PostMapping("/{projectId}/duplicate", consumes = [MediaType.APPLICATION_JSON_VALUE])
+    @PostMapping("/{projectId}/duplicate")
     fun duplicateProject(
         @PathVariable("projectId", required = true) projectId: String,
         authentication: Authentication,
