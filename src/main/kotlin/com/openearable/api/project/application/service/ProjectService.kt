@@ -219,19 +219,16 @@ class ProjectService(
                         .left()
                 }
 
-                duplicateProjectRecordings(originalProject.recordingIds, userId)
-                    .flatMap { recordingIds ->
-                        val duplicatedEntity =
-                            ProjectMapper.duplicateEntity(originalProject, recordingIds, userId)
-                        val savedProject = projectRepository.save(duplicatedEntity)
+                val recordingIds = duplicateProjectRecordings(originalProject.recordingIds, userId)
+                val duplicatedEntity =
+                    ProjectMapper.duplicateEntity(originalProject, recordingIds, userId)
+                val savedProject = projectRepository.save(duplicatedEntity)
 
-                        ProjectMapper.mapEntityToMeta(savedProject).right()
-                    }
-                    .onLeft { error ->
-                        logger.error {
-                            "Failed to duplicate recordings for project: $projectId. Error: ${error.message}"
-                        }
-                    }
+                val duplicatedRecordings = recordingRepository.findAllById(recordingIds)
+                duplicatedRecordings.forEach { it.projectId = savedProject.projectId }
+                recordingRepository.saveAll(duplicatedRecordings)
+
+                ProjectMapper.mapEntityToMeta(savedProject).right()
             }
             .onLeft {
                 logger.error {
@@ -349,9 +346,9 @@ class ProjectService(
     private fun duplicateProjectRecordings(
         recordingIds: List<String>,
         userId: String,
-    ): Either<ResourceError, List<String>> {
+    ): List<String> {
         if (recordingIds.isEmpty()) {
-            return emptyList<String>().right()
+            return emptyList<String>()
         }
 
         val recordings = recordingRepository.findAllById(recordingIds)
@@ -362,7 +359,7 @@ class ProjectService(
             recordingsFiltered.map { recording -> duplicateRecording(recording, userId) }
 
         recordingRepository.saveAll(duplicatedRecordings)
-        return duplicatedRecordings.map { it.recordingId }.right()
+        return duplicatedRecordings.map { it.recordingId }
     }
 
     private fun duplicateRecording(recording: RecordingEntity, userId: String): RecordingEntity {
