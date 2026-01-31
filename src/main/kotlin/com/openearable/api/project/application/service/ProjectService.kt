@@ -5,18 +5,22 @@ import arrow.core.flatMap
 import arrow.core.left
 import arrow.core.right
 import com.openearable.api.common.model.error.ResourceError
+import com.openearable.api.common.model.util.IdGenerator
 import com.openearable.api.project.interfaces.out.ProjectRepository
 import com.openearable.api.project.model.entity.ProjectEntity
 import com.openearable.api.project.model.http.CreateProjectRequest
+import com.openearable.api.project.model.http.MoveRecordingRequest
 import com.openearable.api.project.model.http.ProjectDto
 import com.openearable.api.project.model.http.ProjectMetadata
 import com.openearable.api.project.model.http.ProjectUserDto
 import com.openearable.api.project.model.http.UpdateProjectRequest
 import com.openearable.api.project.model.mapper.ProjectMapper
 import com.openearable.api.recording.interfaces.out.RecordingRepository
+import com.openearable.api.recording.model.entity.RecordingEntity
 import com.openearable.api.recording.model.http.RecordingDto
 import com.openearable.api.recording.model.mapper.RecordingMapper
 import com.openearable.api.storage.interfaces.out.StorageClient
+import com.openearable.api.storage.model.utils.S3KeyFactory
 import com.openearable.api.user.interfaces.out.UserRepository
 import kotlin.jvm.optionals.getOrNull
 import mu.KotlinLogging
@@ -195,13 +199,142 @@ class ProjectService(
             .flatMap { it }
     }
 
+    fun duplicateProject(
+        projectId: String,
+        userId: String,
+    ): Either<ResourceError, ProjectMetadata> {
+        return Either.catch {
+                val projectOptional = projectRepository.findById(projectId)
+                if (projectOptional.isEmpty) {
+                    return@catch ResourceError.NotFoundError(projectId, "Project with projectId")
+                        .left()
+                }
+
+                val originalProject = projectOptional.get()
+
+                if (!originalProject.users.any { it.userId == userId }) {
+                    return@catch ResourceError.NotAllowedError(
+                            "User is not a member of this project"
+                        )
+                        .left()
+                }
+                val duplicatedEntity =
+                    ProjectMapper.duplicateEntity(originalProject, emptyList(), userId)
+
+                val duplicatedRecordings =
+                    duplicateProjectRecordings(
+                        originalProject.recordingIds,
+                        userId,
+                        duplicatedEntity.projectId,
+                    )
+                duplicatedEntity.recordingIds = duplicatedRecordings.map { it.recordingId }
+                val savedProject = projectRepository.save(duplicatedEntity)
+
+                ProjectMapper.mapEntityToMeta(savedProject).right()
+            }
+            .onLeft {
+                logger.error {
+                    "An unexpected error occurred: ${it.message}, and the stackTrace is: ${it.stackTraceToString()}"
+                }
+            }
+            .mapLeft { ResourceError.InternalError() }
+            .flatMap { it }
+    }
+
+    fun moveRecordings(
+        request: MoveRecordingRequest,
+        userId: String,
+    ): Either<ResourceError, List<RecordingDto>> {
+        return Either.catch {
+                val recordingsToMove = recordingRepository.findAllById(request.recordingIds)
+
+                val projectOwnedRecordings = recordingsToMove.filter { it.projectId != null }
+
+                val sourceProjectIds = projectOwnedRecordings.mapNotNull { it.projectId }.distinct()
+
+                if (projectOwnedRecordings.isNotEmpty()) {
+                    if (sourceProjectIds.size > 1) {
+                        return@catch ResourceError.BadRequestError(
+                                "Recordings (${request.recordingIds.joinToString(",")}) do not all belong to the same source project"
+                            )
+                            .left()
+                    }
+
+                    val sourceProjectId = sourceProjectIds.first()
+                    val sourceProject =
+                        projectRepository.findById(sourceProjectId).orElseThrow {
+                            IllegalStateException(
+                                "Source project with projectId '$sourceProjectId' must exist if recordings reference it"
+                            )
+                        }
+
+                    if (!sourceProject.hasWriteAccess(userId)) {
+                        return@catch ResourceError.NotAllowedError(
+                                "User doesn't have write access to move recordings from this project"
+                            )
+                            .left()
+                    }
+
+                    sourceProject.recordingIds =
+                        sourceProject.recordingIds.minus(
+                            projectOwnedRecordings.map { it.recordingId }
+                        )
+                    projectRepository.save(sourceProject)
+                }
+
+                if (request.targetProjectId == null) {
+                    recordingsToMove.forEach { it.projectId = null }
+                    recordingRepository.saveAll(recordingsToMove)
+                } else {
+                    val targetProjectOptional = projectRepository.findById(request.targetProjectId)
+                    if (targetProjectOptional.isEmpty) {
+                        return@catch ResourceError.NotFoundError(
+                                request.targetProjectId,
+                                "Target project with projectId",
+                            )
+                            .left()
+                    }
+                    val targetProject = targetProjectOptional.get()
+
+                    if (!targetProject.hasWriteAccess(userId)) {
+                        return@catch ResourceError.NotAllowedError(
+                                "User doesn't have write access to move recordings to this project"
+                            )
+                            .left()
+                    }
+
+                    recordingsToMove.forEach { it.projectId = request.targetProjectId }
+                    recordingRepository.saveAll(recordingsToMove)
+
+                    targetProject.recordingIds =
+                        targetProject.recordingIds.plus(recordingsToMove.map { it.recordingId })
+                    projectRepository.save(targetProject)
+                }
+
+                mapRecordingEntitiesToDtos(recordingsToMove).right()
+            }
+            .onLeft {
+                logger.error {
+                    "An unexpected error occurred: ${it.message}, and the stackTrace is: ${it.stackTraceToString()}"
+                }
+            }
+            .mapLeft { ResourceError.InternalError() }
+            .flatMap { it }
+    }
+
     private fun existsByNameAndUserId(name: String, userId: String): Boolean {
         return projectRepository.findAllByUserId(userId).find { it.projectName == name } != null
     }
 
     private fun getAllRecordings(recordingIds: List<String>): List<RecordingDto> {
         val recordings = recordingRepository.findAllById(recordingIds)
-        return recordings.map { recording ->
+        return mapRecordingEntitiesToDtos(recordings)
+    }
+
+    private fun mapRecordingEntitiesToDtos(
+        recordingEntities: Iterable<RecordingEntity>
+    ): List<RecordingDto> {
+        return recordingEntities.map { recording ->
             val thumbnailUrl = recording.thumbnailKey?.let { storageClient.generateGetUrl(it) }
             RecordingMapper.mapEntityToDto(recording, thumbnailUrl)
         }
@@ -210,5 +343,59 @@ class ProjectService(
     private fun ProjectEntity.hasWriteAccess(userId: String): Boolean {
         val user = this.users.find { it.userId == userId }
         return user != null && user.role != ProjectEntity.ProjectRole.VIEWER
+    }
+
+    private fun duplicateProjectRecordings(
+        recordingIds: List<String>,
+        userId: String,
+        targetProjectId: String,
+    ): List<RecordingEntity> {
+        val recordings = recordingRepository.findAllById(recordingIds)
+        val recordingsFiltered =
+            recordings.filter { it.uploadStatus == RecordingEntity.UploadStatus.COMPLETED }
+
+        val duplicatedRecordings =
+            recordingsFiltered.map { recording ->
+                duplicateRecording(recording, userId, targetProjectId)
+            }
+
+        recordingRepository.saveAll(duplicatedRecordings)
+        return duplicatedRecordings
+    }
+
+    private fun duplicateRecording(
+        recording: RecordingEntity,
+        userId: String,
+        targetProjectId: String,
+    ): RecordingEntity {
+        val recordingId = IdGenerator.generateId("rcd")
+
+        val videoKey = S3KeyFactory.videoKey(userId, recordingId, recording.video.filename)
+        storageClient.copyFile(recording.video.key, videoKey)
+        val video = recording.video.copy(key = videoKey)
+
+        val sensors =
+            recording.sensors.map { sensor ->
+                val sensorId = IdGenerator.generateId("sns")
+                val sensorKey = S3KeyFactory.sensorKey(userId, recordingId, sensor.file.filename)
+                storageClient.copyFile(sensor.file.key, sensorKey)
+                val sensorFile = sensor.file.copy(key = sensorKey)
+                sensor.copy(sensorId = sensorId, file = sensorFile)
+            }
+
+        val thumbnailKey =
+            recording.thumbnailKey?.let { oldKey ->
+                val newKey = S3KeyFactory.videoKey(userId, recordingId, "thumbnail")
+                storageClient.copyFile(oldKey, newKey)
+                newKey
+            }
+
+        return recording.copy(
+            recordingId = recordingId,
+            sensors = sensors,
+            video = video,
+            thumbnailKey = thumbnailKey,
+            projectId = targetProjectId,
+        )
     }
 }
