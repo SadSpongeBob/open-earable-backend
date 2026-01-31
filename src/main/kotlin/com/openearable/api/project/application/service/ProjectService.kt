@@ -218,15 +218,17 @@ class ProjectService(
                         )
                         .left()
                 }
-
-                val recordingIds = duplicateProjectRecordings(originalProject.recordingIds, userId)
                 val duplicatedEntity =
-                    ProjectMapper.duplicateEntity(originalProject, recordingIds, userId)
-                val savedProject = projectRepository.save(duplicatedEntity)
+                    ProjectMapper.duplicateEntity(originalProject, emptyList(), userId)
 
-                val duplicatedRecordings = recordingRepository.findAllById(recordingIds)
-                duplicatedRecordings.forEach { it.projectId = savedProject.projectId }
-                recordingRepository.saveAll(duplicatedRecordings)
+                val duplicatedRecordings =
+                    duplicateProjectRecordings(
+                        originalProject.recordingIds,
+                        userId,
+                        duplicatedEntity.projectId,
+                    )
+                duplicatedEntity.recordingIds = duplicatedRecordings.map { it.recordingId }
+                val savedProject = projectRepository.save(duplicatedEntity)
 
                 ProjectMapper.mapEntityToMeta(savedProject).right()
             }
@@ -346,23 +348,26 @@ class ProjectService(
     private fun duplicateProjectRecordings(
         recordingIds: List<String>,
         userId: String,
-    ): List<String> {
-        if (recordingIds.isEmpty()) {
-            return emptyList<String>()
-        }
-
+        targetProjectId: String,
+    ): List<RecordingEntity> {
         val recordings = recordingRepository.findAllById(recordingIds)
         val recordingsFiltered =
             recordings.filter { it.uploadStatus == RecordingEntity.UploadStatus.COMPLETED }
 
         val duplicatedRecordings =
-            recordingsFiltered.map { recording -> duplicateRecording(recording, userId) }
+            recordingsFiltered.map { recording ->
+                duplicateRecording(recording, userId, targetProjectId)
+            }
 
         recordingRepository.saveAll(duplicatedRecordings)
-        return duplicatedRecordings.map { it.recordingId }
+        return duplicatedRecordings
     }
 
-    private fun duplicateRecording(recording: RecordingEntity, userId: String): RecordingEntity {
+    private fun duplicateRecording(
+        recording: RecordingEntity,
+        userId: String,
+        targetProjectId: String,
+    ): RecordingEntity {
         val recordingId = IdGenerator.generateId("rcd")
 
         val videoKey = S3KeyFactory.videoKey(userId, recordingId, recording.video.filename)
@@ -390,7 +395,7 @@ class ProjectService(
             sensors = sensors,
             video = video,
             thumbnailKey = thumbnailKey,
-            projectId = null,
+            projectId = targetProjectId,
         )
     }
 }
