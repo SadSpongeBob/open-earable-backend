@@ -8,6 +8,7 @@ import com.openearable.api.common.model.error.ResourceError
 import com.openearable.api.common.model.util.IdGenerator
 import com.openearable.api.project.interfaces.out.ProjectRepository
 import com.openearable.api.project.model.entity.ProjectEntity
+import com.openearable.api.project.model.http.AddProjectUserRequest
 import com.openearable.api.project.model.http.CreateProjectRequest
 import com.openearable.api.project.model.http.MoveRecordingRequest
 import com.openearable.api.project.model.http.ProjectDto
@@ -150,6 +151,86 @@ class ProjectService(
                     return@catch ResourceError.NotFoundError(projectId, "Project with projectId")
                         .left()
                 }
+            }
+            .onLeft {
+                logger.error {
+                    "An unexpected error occurred: ${it.message}, and the stackTrace is: ${it.stackTraceToString()}"
+                }
+            }
+            .mapLeft { ResourceError.InternalError() }
+            .flatMap { it }
+    }
+
+    fun addProjectUser(
+        projectId: String,
+        request: AddProjectUserRequest,
+        userId: String,
+    ): Either<ResourceError, List<ProjectUserDto>> {
+        return Either.catch {
+                val projectOptional = projectRepository.findById(projectId)
+                if (projectOptional.isEmpty) {
+                    return@catch ResourceError.NotFoundError(projectId, "Project with projectId")
+                        .left()
+                }
+
+                val project = projectOptional.get()
+
+                if (project.ownerId != userId) {
+                    return@catch ResourceError.NotAllowedError(
+                            "Only project owners can add users to projects"
+                        )
+                        .left()
+                }
+
+                val role =
+                    try {
+                        ProjectEntity.ProjectRole.valueOf(request.role.uppercase())
+                    } catch (_: IllegalArgumentException) {
+                        return@catch ResourceError.BadRequestError(
+                                "Invalid role: ${request.role}. Allowed roles are: VIEWER, EDITOR, OWNER"
+                            )
+                            .left()
+                    }
+
+                val userToAddOptional =
+                    userRepository.findByEmailAddress(request.emailAddress.lowercase())
+                if (userToAddOptional.isEmpty) {
+                    return@catch ResourceError.NotFoundError(
+                            request.emailAddress,
+                            "User with emailAddress",
+                        )
+                        .left()
+                }
+
+                val userToAdd = userToAddOptional.get()
+
+                if (project.users.any { it.userId == userToAdd.userId }) {
+                    return@catch ResourceError.ConflictError(
+                            userToAdd.userId,
+                            "User",
+                            "is already a member of this project",
+                        )
+                        .left()
+                }
+
+                project.users =
+                    project.users.plus(
+                        ProjectEntity.ProjectUser(userId = userToAdd.userId, role = role)
+                    )
+
+                projectRepository.save(project)
+
+                project.users
+                    .mapNotNull { projectUser ->
+                        val user =
+                            userRepository.findById(projectUser.userId).getOrNull()
+                                ?: return@mapNotNull null
+
+                        val thumbnailUrl = user.pictureKey?.let { storageClient.generateGetUrl(it) }
+
+                        ProjectMapper.mapUserToProjectUser(user, thumbnailUrl, projectUser.role)
+                    }
+                    .right()
             }
             .onLeft {
                 logger.error {

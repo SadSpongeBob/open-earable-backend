@@ -3,6 +3,7 @@ package com.openearable.api.project.interfaces.`in`
 import com.openearable.api.auth.application.service.AuthenticationService
 import com.openearable.api.common.model.http.RestResponse
 import com.openearable.api.project.application.service.ProjectService
+import com.openearable.api.project.model.http.AddProjectUserRequest
 import com.openearable.api.project.model.http.CreateProjectRequest
 import com.openearable.api.project.model.http.MoveRecordingRequest
 import com.openearable.api.project.model.http.UpdateProjectRequest
@@ -69,6 +70,18 @@ class ProjectAPI(
         return projectService
             .getProjectUsers(projectId)
             .fold(ifLeft = { RestResponse.ko(it) }, ifRight = { RestResponse.ok(it) })
+    }
+
+    @PostMapping("/{projectId}/user", consumes = [MediaType.APPLICATION_JSON_VALUE])
+    fun addProjectUser(
+        @PathVariable("projectId", required = true) projectId: String,
+        @RequestBody(required = true) @Valid request: AddProjectUserRequest,
+        authentication: Authentication,
+    ): RestResponse {
+        val userId = authenticationService.extractUserIdFromAuth(authentication)
+        return projectService
+            .addProjectUser(projectId, request, userId)
+            .fold(ifLeft = { RestResponse.ko(it) }, ifRight = { RestResponse.created(it) })
     }
 
     @DeleteMapping("/{projectId}/delete")
