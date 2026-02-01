@@ -97,6 +97,17 @@ class ProjectAPI(
             .fold(ifLeft = { RestResponse.ko(it) }, ifRight = { RestResponse.ok(it) })
     }
 
+    @DeleteMapping("/{projectId}/user")
+    fun leaveProject(
+        @PathVariable("projectId", required = true) projectId: String,
+        authentication: Authentication,
+    ): RestResponse {
+        val userId = authenticationService.extractUserIdFromAuth(authentication)
+        return projectService
+            .leaveProject(projectId, userId)
+            .fold(ifLeft = { RestResponse.ko(it) }, ifRight = { RestResponse.noContent(it) })
+    }
+
     @DeleteMapping("/{projectId}/delete")
     fun deleteProject(
         @PathVariable("projectId", required = true) projectId: String,

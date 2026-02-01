@@ -355,6 +355,50 @@ class ProjectService(
             .flatMap { it }
     }
 
+    fun leaveProject(
+        projectId: String,
+        userId: String,
+    ): Either<ResourceError, Unit> {
+        return Either.catch {
+                val projectOptional = projectRepository.findById(projectId)
+                if (projectOptional.isEmpty) {
+                    return@catch ResourceError.NotFoundError(projectId, "Project with projectId")
+                        .left()
+                }
+
+                val project = projectOptional.get()
+
+                if (project.ownerId == userId) {
+                    return@catch ResourceError.BadRequestError(
+                            "Project owner cannot leave the project"
+                        )
+                        .left()
+                }
+
+                val projectUserIndex = project.users.indexOfFirst { it.userId == userId }
+                if (projectUserIndex == -1) {
+                    return@catch ResourceError.NotFoundError(
+                            userId,
+                            "User",
+                        )
+                        .left()
+                }
+
+                project.users = project.users.filterIndexed { index, _ -> index != projectUserIndex }
+
+                projectRepository.save(project)
+
+                Unit.right()
+            }
+            .onLeft {
+                logger.error {
+                    "An unexpected error occurred: ${it.message}, and the stackTrace is: ${it.stackTraceToString()}"
+                }
+            }
+            .mapLeft { ResourceError.InternalError() }
+            .flatMap { it }
+    }
+
     fun duplicateProject(
         projectId: String,
         userId: String,
