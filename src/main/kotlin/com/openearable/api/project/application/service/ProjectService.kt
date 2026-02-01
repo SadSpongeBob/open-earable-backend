@@ -282,16 +282,14 @@ class ProjectService(
 
                 val projectUserIndex = project.users.indexOfFirst { it.userId == request.userId }
                 if (projectUserIndex == -1) {
-                    return@catch ResourceError.NotFoundError(
-                            request.userId,
-                            "User",
-                        )
-                        .left()
+                    return@catch ResourceError.NotFoundError(request.userId, "User").left()
                 }
 
                 val updatedProjectUser = project.users[projectUserIndex].copy(role = newRole)
                 project.users =
-                    project.users.toMutableList().apply { set(projectUserIndex, updatedProjectUser) }
+                    project.users.toMutableList().apply {
+                        set(projectUserIndex, updatedProjectUser)
+                    }
 
                 projectRepository.save(project)
 
@@ -355,10 +353,7 @@ class ProjectService(
             .flatMap { it }
     }
 
-    fun leaveProject(
-        projectId: String,
-        userId: String,
-    ): Either<ResourceError, Unit> {
+    fun leaveProject(projectId: String, userId: String): Either<ResourceError, Unit> {
         return Either.catch {
                 val projectOptional = projectRepository.findById(projectId)
                 if (projectOptional.isEmpty) {
@@ -377,14 +372,53 @@ class ProjectService(
 
                 val projectUserIndex = project.users.indexOfFirst { it.userId == userId }
                 if (projectUserIndex == -1) {
-                    return@catch ResourceError.NotFoundError(
-                            userId,
-                            "User",
+                    return@catch ResourceError.NotFoundError(userId, "User").left()
+                }
+
+                project.users =
+                    project.users.filterIndexed { index, _ -> index != projectUserIndex }
+
+                projectRepository.save(project)
+
+                Unit.right()
+            }
+            .onLeft {
+                logger.error {
+                    "An unexpected error occurred: ${it.message}, and the stackTrace is: ${it.stackTraceToString()}"
+                }
+            }
+            .mapLeft { ResourceError.InternalError() }
+            .flatMap { it }
+    }
+
+    fun removeProjectUser(
+        projectId: String,
+        targetUserId: String,
+        requestingUserId: String,
+    ): Either<ResourceError, Unit> {
+        return Either.catch {
+                val projectOptional = projectRepository.findById(projectId)
+                if (projectOptional.isEmpty) {
+                    return@catch ResourceError.NotFoundError(projectId, "Project with projectId")
+                        .left()
+                }
+
+                val project = projectOptional.get()
+
+                if (project.ownerId != requestingUserId) {
+                    return@catch ResourceError.NotAllowedError(
+                            "Only project owners can remove members from projects"
                         )
                         .left()
                 }
 
-                project.users = project.users.filterIndexed { index, _ -> index != projectUserIndex }
+                val projectUserIndex = project.users.indexOfFirst { it.userId == targetUserId }
+                if (projectUserIndex == -1) {
+                    return@catch ResourceError.NotFoundError(targetUserId, "User").left()
+                }
+
+                project.users =
+                    project.users.filterIndexed { index, _ -> index != projectUserIndex }
 
                 projectRepository.save(project)
 
