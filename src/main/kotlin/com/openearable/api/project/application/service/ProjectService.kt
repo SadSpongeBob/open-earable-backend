@@ -15,6 +15,7 @@ import com.openearable.api.project.model.http.ProjectDto
 import com.openearable.api.project.model.http.ProjectMetadata
 import com.openearable.api.project.model.http.ProjectUserDto
 import com.openearable.api.project.model.http.UpdateProjectRequest
+import com.openearable.api.project.model.http.UpdateProjectUserRequest
 import com.openearable.api.project.model.mapper.ProjectMapper
 import com.openearable.api.recording.interfaces.out.RecordingRepository
 import com.openearable.api.recording.model.entity.RecordingEntity
@@ -217,6 +218,80 @@ class ProjectService(
                     project.users.plus(
                         ProjectEntity.ProjectUser(userId = userToAdd.userId, role = role)
                     )
+
+                projectRepository.save(project)
+
+                project.users
+                    .mapNotNull { projectUser ->
+                        val user =
+                            userRepository.findById(projectUser.userId).getOrNull()
+                                ?: return@mapNotNull null
+
+                        val thumbnailUrl = user.pictureKey?.let { storageClient.generateGetUrl(it) }
+
+                        ProjectMapper.mapUserToProjectUser(user, thumbnailUrl, projectUser.role)
+                    }
+                    .right()
+            }
+            .onLeft {
+                logger.error {
+                    "An unexpected error occurred: ${it.message}, and the stackTrace is: ${it.stackTraceToString()}"
+                }
+            }
+            .mapLeft { ResourceError.InternalError() }
+            .flatMap { it }
+    }
+
+    fun updateProjectUserRole(
+        projectId: String,
+        request: UpdateProjectUserRequest,
+        userId: String,
+    ): Either<ResourceError, List<ProjectUserDto>> {
+        return Either.catch {
+                val projectOptional = projectRepository.findById(projectId)
+                if (projectOptional.isEmpty) {
+                    return@catch ResourceError.NotFoundError(projectId, "Project with projectId")
+                        .left()
+                }
+
+                val project = projectOptional.get()
+
+                if (project.ownerId != userId) {
+                    return@catch ResourceError.BadRequestError(
+                            "User doesn't have the required permission to change user roles"
+                        )
+                        .left()
+                }
+
+                val newRole =
+                    try {
+                        ProjectEntity.ProjectRole.valueOf(request.role.uppercase())
+                    } catch (_: IllegalArgumentException) {
+                        return@catch ResourceError.BadRequestError(
+                                "Invalid role: ${request.role}. Allowed roles are: VIEWER, EDITOR, OWNER"
+                            )
+                            .left()
+                    }
+
+                if (newRole == ProjectEntity.ProjectRole.OWNER) {
+                    return@catch ResourceError.BadRequestError(
+                            "Cannot assign OWNER role to project members"
+                        )
+                        .left()
+                }
+
+                val projectUserIndex = project.users.indexOfFirst { it.userId == request.userId }
+                if (projectUserIndex == -1) {
+                    return@catch ResourceError.NotFoundError(
+                            request.userId,
+                            "User",
+                        )
+                        .left()
+                }
+
+                val updatedProjectUser = project.users[projectUserIndex].copy(role = newRole)
+                project.users =
+                    project.users.toMutableList().apply { set(projectUserIndex, updatedProjectUser) }
 
                 projectRepository.save(project)
 

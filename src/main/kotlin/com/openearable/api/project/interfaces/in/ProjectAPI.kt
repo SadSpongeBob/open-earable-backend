@@ -7,6 +7,7 @@ import com.openearable.api.project.model.http.AddProjectUserRequest
 import com.openearable.api.project.model.http.CreateProjectRequest
 import com.openearable.api.project.model.http.MoveRecordingRequest
 import com.openearable.api.project.model.http.UpdateProjectRequest
+import com.openearable.api.project.model.http.UpdateProjectUserRequest
 import jakarta.validation.Valid
 import org.springframework.http.MediaType
 import org.springframework.security.core.Authentication
@@ -82,6 +83,18 @@ class ProjectAPI(
         return projectService
             .addProjectUser(projectId, request, userId)
             .fold(ifLeft = { RestResponse.ko(it) }, ifRight = { RestResponse.created(it) })
+    }
+
+    @PutMapping("/{projectId}/user", consumes = [MediaType.APPLICATION_JSON_VALUE])
+    fun updateProjectUser(
+        @PathVariable("projectId", required = true) projectId: String,
+        @RequestBody(required = true) @Valid request: UpdateProjectUserRequest,
+        authentication: Authentication,
+    ): RestResponse {
+        val userId = authenticationService.extractUserIdFromAuth(authentication)
+        return projectService
+            .updateProjectUserRole(projectId, request, userId)
+            .fold(ifLeft = { RestResponse.ko(it) }, ifRight = { RestResponse.ok(it) })
     }
 
     @DeleteMapping("/{projectId}/delete")
