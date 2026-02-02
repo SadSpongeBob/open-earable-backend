@@ -116,7 +116,7 @@ class ProjectAPI(
     ): RestResponse {
         val requestingUserId = authenticationService.extractUserIdFromAuth(authentication)
         return projectService
-            .removeProjectUser(projectId, userId, requestingUserId)
+            .removeUser(projectId, userId, requestingUserId)
             .fold(ifLeft = { RestResponse.ko(it) }, ifRight = { RestResponse.noContent(it) })
     }
 

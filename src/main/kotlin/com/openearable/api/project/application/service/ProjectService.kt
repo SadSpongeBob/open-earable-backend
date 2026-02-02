@@ -136,18 +136,7 @@ class ProjectService(
                 val projectOptional = projectRepository.findById(projectId)
                 if (projectOptional.isPresent) {
                     val project = projectOptional.get()
-                    project.users
-                        .mapNotNull { projectUser ->
-                            val user =
-                                userRepository.findById(projectUser.userId).getOrNull()
-                                    ?: return@mapNotNull null
-
-                            val thumbnailUrl =
-                                user.pictureKey?.let { storageClient.generateGetUrl(it) }
-
-                            ProjectMapper.mapUserToProjectUser(user, thumbnailUrl, projectUser.role)
-                        }
-                        .right()
+                    mapProjectUsersToProjectUserDtos(project.users).right()
                 } else {
                     return@catch ResourceError.NotFoundError(projectId, "Project with projectId")
                         .left()
@@ -183,18 +172,8 @@ class ProjectService(
                         .left()
                 }
 
-                val role =
-                    try {
-                        ProjectEntity.ProjectRole.valueOf(request.role.uppercase())
-                    } catch (_: IllegalArgumentException) {
-                        return@catch ResourceError.BadRequestError(
-                                "Invalid role: ${request.role}. Allowed roles are: VIEWER, EDITOR, OWNER"
-                            )
-                            .left()
-                    }
-
                 val userToAddOptional =
-                    userRepository.findByEmailAddress(request.emailAddress.lowercase())
+                    userRepository.findByEmailAddress(request.emailAddress.lowercase().trim())
                 if (userToAddOptional.isEmpty) {
                     return@catch ResourceError.NotFoundError(
                             request.emailAddress,
@@ -216,22 +195,12 @@ class ProjectService(
 
                 project.users =
                     project.users.plus(
-                        ProjectEntity.ProjectUser(userId = userToAdd.userId, role = role)
+                        ProjectEntity.ProjectUser(userId = userToAdd.userId, role = request.role)
                     )
 
                 projectRepository.save(project)
 
-                project.users
-                    .mapNotNull { projectUser ->
-                        val user =
-                            userRepository.findById(projectUser.userId).getOrNull()
-                                ?: return@mapNotNull null
-
-                        val thumbnailUrl = user.pictureKey?.let { storageClient.generateGetUrl(it) }
-
-                        ProjectMapper.mapUserToProjectUser(user, thumbnailUrl, projectUser.role)
-                    }
-                    .right()
+                mapProjectUsersToProjectUserDtos(project.users).right()
             }
             .onLeft {
                 logger.error {
@@ -263,17 +232,7 @@ class ProjectService(
                         .left()
                 }
 
-                val newRole =
-                    try {
-                        ProjectEntity.ProjectRole.valueOf(request.role.uppercase())
-                    } catch (_: IllegalArgumentException) {
-                        return@catch ResourceError.BadRequestError(
-                                "Invalid role: ${request.role}. Allowed roles are: VIEWER, EDITOR, OWNER"
-                            )
-                            .left()
-                    }
-
-                if (newRole == ProjectEntity.ProjectRole.OWNER) {
+                if (request.role == ProjectEntity.ProjectRole.OWNER) {
                     return@catch ResourceError.BadRequestError(
                             "Cannot assign OWNER role to project members"
                         )
@@ -285,25 +244,16 @@ class ProjectService(
                     return@catch ResourceError.NotFoundError(request.userId, "User").left()
                 }
 
-                val updatedProjectUser = project.users[projectUserIndex].copy(role = newRole)
+                val updatedProjectUser = project.users[projectUserIndex].copy(role = request.role)
                 project.users =
-                    project.users.toMutableList().apply {
-                        set(projectUserIndex, updatedProjectUser)
-                    }
+                    project.users
+                        .take(projectUserIndex)
+                        .plus(updatedProjectUser)
+                        .plus(project.users.drop(projectUserIndex + 1))
 
                 projectRepository.save(project)
 
-                project.users
-                    .mapNotNull { projectUser ->
-                        val user =
-                            userRepository.findById(projectUser.userId).getOrNull()
-                                ?: return@mapNotNull null
-
-                        val thumbnailUrl = user.pictureKey?.let { storageClient.generateGetUrl(it) }
-
-                        ProjectMapper.mapUserToProjectUser(user, thumbnailUrl, projectUser.role)
-                    }
-                    .right()
+                mapProjectUsersToProjectUserDtos(project.users).right()
             }
             .onLeft {
                 logger.error {
@@ -378,9 +328,7 @@ class ProjectService(
                 project.users =
                     project.users.filterIndexed { index, _ -> index != projectUserIndex }
 
-                projectRepository.save(project)
-
-                Unit.right()
+                projectRepository.save(project).let { Unit }.right()
             }
             .onLeft {
                 logger.error {
@@ -391,7 +339,7 @@ class ProjectService(
             .flatMap { it }
     }
 
-    fun removeProjectUser(
+    fun removeUser(
         projectId: String,
         targetUserId: String,
         requestingUserId: String,
@@ -420,9 +368,7 @@ class ProjectService(
                 project.users =
                     project.users.filterIndexed { index, _ -> index != projectUserIndex }
 
-                projectRepository.save(project)
-
-                Unit.right()
+                projectRepository.save(project).let { Unit }.right()
             }
             .onLeft {
                 logger.error {
@@ -554,6 +500,19 @@ class ProjectService(
             }
             .mapLeft { ResourceError.InternalError() }
             .flatMap { it }
+    }
+
+    private fun mapProjectUsersToProjectUserDtos(
+        projectUsers: List<ProjectEntity.ProjectUser>
+    ): List<ProjectUserDto> {
+        return projectUsers.mapNotNull { projectUser ->
+            val user =
+                userRepository.findById(projectUser.userId).getOrNull() ?: return@mapNotNull null
+
+            val thumbnailUrl = user.pictureKey?.let { storageClient.generateGetUrl(it) }
+
+            ProjectMapper.mapUserToProjectUser(user, thumbnailUrl, projectUser.role)
+        }
     }
 
     private fun existsByNameAndUserId(name: String, userId: String): Boolean {
