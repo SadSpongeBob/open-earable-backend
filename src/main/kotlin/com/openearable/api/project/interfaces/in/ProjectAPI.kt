@@ -74,26 +74,26 @@ class ProjectAPI(
     }
 
     @PostMapping("/{projectId}/user", consumes = [MediaType.APPLICATION_JSON_VALUE])
-    fun addProjectUser(
+    fun addUser(
         @PathVariable("projectId", required = true) projectId: String,
         @RequestBody(required = true) @Valid request: AddProjectUserRequest,
         authentication: Authentication,
     ): RestResponse {
         val userId = authenticationService.extractUserIdFromAuth(authentication)
         return projectService
-            .addProjectUser(projectId, request, userId)
+            .addUser(projectId, request, userId)
             .fold(ifLeft = { RestResponse.ko(it) }, ifRight = { RestResponse.created(it) })
     }
 
     @PutMapping("/{projectId}/user", consumes = [MediaType.APPLICATION_JSON_VALUE])
-    fun updateProjectUser(
+    fun updateUserRole(
         @PathVariable("projectId", required = true) projectId: String,
         @RequestBody(required = true) @Valid request: UpdateProjectUserRequest,
         authentication: Authentication,
     ): RestResponse {
         val userId = authenticationService.extractUserIdFromAuth(authentication)
         return projectService
-            .updateProjectUserRole(projectId, request, userId)
+            .updateUserRole(projectId, request, userId)
             .fold(ifLeft = { RestResponse.ko(it) }, ifRight = { RestResponse.ok(it) })
     }
 
@@ -109,7 +109,7 @@ class ProjectAPI(
     }
 
     @DeleteMapping("/{projectId}/user/{userId}")
-    fun removeProjectUser(
+    fun removeUser(
         @PathVariable("projectId", required = true) projectId: String,
         @PathVariable("userId", required = true) userId: String,
         authentication: Authentication,

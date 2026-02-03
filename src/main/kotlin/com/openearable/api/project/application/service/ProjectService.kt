@@ -151,7 +151,7 @@ class ProjectService(
             .flatMap { it }
     }
 
-    fun addProjectUser(
+    fun addUser(
         projectId: String,
         request: AddProjectUserRequest,
         userId: String,
@@ -211,7 +211,7 @@ class ProjectService(
             .flatMap { it }
     }
 
-    fun updateProjectUserRole(
+    fun updateUserRole(
         projectId: String,
         request: UpdateProjectUserRequest,
         userId: String,
@@ -239,17 +239,16 @@ class ProjectService(
                         .left()
                 }
 
-                val projectUserIndex = project.users.indexOfFirst { it.userId == request.userId }
-                if (projectUserIndex == -1) {
+                val projectUser = project.users.find { it.userId == request.userId }
+                if (projectUser == null) {
                     return@catch ResourceError.NotFoundError(request.userId, "User").left()
                 }
 
-                val updatedProjectUser = project.users[projectUserIndex].copy(role = request.role)
+                val updatedProjectUser = projectUser.copy(role = request.role)
                 project.users =
-                    project.users
-                        .take(projectUserIndex)
-                        .plus(updatedProjectUser)
-                        .plus(project.users.drop(projectUserIndex + 1))
+                    project.users.map {
+                        if (it.userId == request.userId) updatedProjectUser else it
+                    }
 
                 projectRepository.save(project)
 
@@ -320,13 +319,12 @@ class ProjectService(
                         .left()
                 }
 
-                val projectUserIndex = project.users.indexOfFirst { it.userId == userId }
-                if (projectUserIndex == -1) {
+                val projectUser = project.users.find { it.userId == userId }
+                if (projectUser == null) {
                     return@catch ResourceError.NotFoundError(userId, "User").left()
                 }
 
-                project.users =
-                    project.users.filterIndexed { index, _ -> index != projectUserIndex }
+                project.users = project.users.minus(projectUser)
 
                 projectRepository.save(project).let { Unit }.right()
             }
@@ -341,8 +339,8 @@ class ProjectService(
 
     fun removeUser(
         projectId: String,
-        targetUserId: String,
-        requestingUserId: String,
+        objectId: String,
+        userId: String,
     ): Either<ResourceError, Unit> {
         return Either.catch {
                 val projectOptional = projectRepository.findById(projectId)
@@ -353,20 +351,19 @@ class ProjectService(
 
                 val project = projectOptional.get()
 
-                if (project.ownerId != requestingUserId) {
+                if (project.ownerId != userId) {
                     return@catch ResourceError.NotAllowedError(
                             "Only project owners can remove members from projects"
                         )
                         .left()
                 }
 
-                val projectUserIndex = project.users.indexOfFirst { it.userId == targetUserId }
-                if (projectUserIndex == -1) {
-                    return@catch ResourceError.NotFoundError(targetUserId, "User").left()
+                val projectUser = project.users.find { it.userId == objectId }
+                if (projectUser == null) {
+                    return@catch ResourceError.NotFoundError(objectId, "User").left()
                 }
 
-                project.users =
-                    project.users.filterIndexed { index, _ -> index != projectUserIndex }
+                project.users = project.users.minus(projectUser)
 
                 projectRepository.save(project).let { Unit }.right()
             }
