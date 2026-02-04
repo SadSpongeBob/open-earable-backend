@@ -3,9 +3,11 @@ package com.openearable.api.project.interfaces.`in`
 import com.openearable.api.auth.application.service.AuthenticationService
 import com.openearable.api.common.model.http.RestResponse
 import com.openearable.api.project.application.service.ProjectService
+import com.openearable.api.project.model.http.AddProjectUserRequest
 import com.openearable.api.project.model.http.CreateProjectRequest
 import com.openearable.api.project.model.http.MoveRecordingRequest
 import com.openearable.api.project.model.http.UpdateProjectRequest
+import com.openearable.api.project.model.http.UpdateProjectUserRequest
 import jakarta.validation.Valid
 import org.springframework.http.MediaType
 import org.springframework.security.core.Authentication
@@ -69,6 +71,53 @@ class ProjectAPI(
         return projectService
             .getProjectUsers(projectId)
             .fold(ifLeft = { RestResponse.ko(it) }, ifRight = { RestResponse.ok(it) })
+    }
+
+    @PostMapping("/{projectId}/user", consumes = [MediaType.APPLICATION_JSON_VALUE])
+    fun addUser(
+        @PathVariable("projectId", required = true) projectId: String,
+        @RequestBody(required = true) @Valid request: AddProjectUserRequest,
+        authentication: Authentication,
+    ): RestResponse {
+        val userId = authenticationService.extractUserIdFromAuth(authentication)
+        return projectService
+            .addUser(projectId, request, userId)
+            .fold(ifLeft = { RestResponse.ko(it) }, ifRight = { RestResponse.created(it) })
+    }
+
+    @PutMapping("/{projectId}/user", consumes = [MediaType.APPLICATION_JSON_VALUE])
+    fun updateUserRole(
+        @PathVariable("projectId", required = true) projectId: String,
+        @RequestBody(required = true) @Valid request: UpdateProjectUserRequest,
+        authentication: Authentication,
+    ): RestResponse {
+        val userId = authenticationService.extractUserIdFromAuth(authentication)
+        return projectService
+            .updateUserRole(projectId, request, userId)
+            .fold(ifLeft = { RestResponse.ko(it) }, ifRight = { RestResponse.ok(it) })
+    }
+
+    @DeleteMapping("/{projectId}/user")
+    fun leaveProject(
+        @PathVariable("projectId", required = true) projectId: String,
+        authentication: Authentication,
+    ): RestResponse {
+        val userId = authenticationService.extractUserIdFromAuth(authentication)
+        return projectService
+            .leaveProject(projectId, userId)
+            .fold(ifLeft = { RestResponse.ko(it) }, ifRight = { RestResponse.noContent(it) })
+    }
+
+    @DeleteMapping("/{projectId}/user/{userId}")
+    fun removeUser(
+        @PathVariable("projectId", required = true) projectId: String,
+        @PathVariable("userId", required = true) userId: String,
+        authentication: Authentication,
+    ): RestResponse {
+        val requestingUserId = authenticationService.extractUserIdFromAuth(authentication)
+        return projectService
+            .removeUser(projectId, userId, requestingUserId)
+            .fold(ifLeft = { RestResponse.ko(it) }, ifRight = { RestResponse.noContent(it) })
     }
 
     @DeleteMapping("/{projectId}/delete")
