@@ -2,7 +2,6 @@ package com.openearable.api.auth.model.http
 
 import com.fasterxml.jackson.annotation.JsonProperty
 import com.openearable.api.common.model.validation.ValidEmail
-import jakarta.validation.constraints.NotBlank
 import org.passay.LengthRule
 import org.passay.PasswordData
 import org.passay.PasswordValidator
@@ -12,7 +11,7 @@ import org.passay.WhitespaceRule
 data class UpdateProfileRequest(
     @JsonProperty("name") val name: String,
     @field:ValidEmail @JsonProperty("emailAddress") val emailAddress: String,
-    @JsonProperty("password") @field:NotBlank val password: String?,
+    @JsonProperty("password") val password: String?,
 ) {
     fun isValid(): Pair<Boolean, String?> {
         if (!nameIsValid(name)) {
@@ -36,4 +35,3 @@ data class UpdateProfileRequest(
         return name.matches(nameRegex)
     }
 }
-
