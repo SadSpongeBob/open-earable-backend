@@ -285,45 +285,42 @@ class RecordingService(
         userId: String,
     ): Either<ResourceError, GetRecordingResponse> {
         return Either.catch {
-                val recordingOptional = recordingRepository.findById(recordingId)
-                if (recordingOptional.isPresent) {
-                    val recording = recordingOptional.get()
-                    val projectId = recording.projectId
-                    if (projectId != null && !userHasProjectViewAccess(projectId, userId)) {
+            val recordingOptional = recordingRepository.findById(recordingId)
+            if (recordingOptional.isPresent) {
+                val recording = recordingOptional.get()
+                val projectId = recording.projectId
+                if (projectId != null) {
+                    if (!userHasProjectViewAccess(projectId, userId)) {
                         return@catch ResourceError.NotAllowedError(
                             "User doesn't have the required role to view this recording"
                         ).left()
-                    } else {
-                        if (recording.userId != userId) {
-                            return@catch ResourceError.NotAllowedError(
-                                "User doesn't have the permission to view this recording"
-                            ).left()
-                        }
                     }
-
-                    val videoUrl = storageClient.generateGetUrl(recording.video.key)
-
-                    val sensors =
-                        recording.sensors.map {
-                            val sensorUrl = storageClient.generateGetUrl(it.file.key)
-                            RecordingMapper.mapSensorToGetSensorResponse(it, sensorUrl)
-                        }
-                    RecordingMapper.mapToGetRecordingResponse(recording, videoUrl, sensors).right()
                 } else {
-                    return@catch ResourceError.NotFoundError(
-                            recordingId,
-                            "Recording with recordingId",
-                        )
-                        .left()
+                    if (recording.userId != userId) {
+                        return@catch ResourceError.NotAllowedError(
+                            "User doesn't have the permission to view this recording"
+                        ).left()
+                    }
                 }
-            }
-            .onLeft {
-                logger.error {
-                    "An unexpected error occurred: ${it.message}, and the stackTrace is: ${it.stackTraceToString()}"
+
+                val videoUrl = storageClient.generateGetUrl(recording.video.key)
+
+                val sensors = recording.sensors.map {
+                    val sensorUrl = storageClient.generateGetUrl(it.file.key)
+                    RecordingMapper.mapSensorToGetSensorResponse(it, sensorUrl)
                 }
+                RecordingMapper.mapToGetRecordingResponse(recording, videoUrl, sensors).right()
+            } else {
+                return@catch ResourceError.NotFoundError(
+                    recordingId,
+                    "Recording with recordingId",
+                ).left()
             }
-            .mapLeft { ResourceError.InternalError() }
-            .flatMap { it }
+        }.onLeft {
+            logger.error {
+                "An unexpected error occurred: ${it.message}, and the stackTrace is: ${it.stackTraceToString()}"
+            }
+        }.mapLeft { ResourceError.InternalError() }.flatMap { it }
     }
 
     fun duplicateRecordings(
