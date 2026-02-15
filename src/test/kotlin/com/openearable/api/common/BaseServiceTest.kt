@@ -1,5 +1,6 @@
 package com.openearable.api.common
 
+import io.github.serpro69.kfaker.Faker
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import mu.KotlinLogging
@@ -8,26 +9,12 @@ import org.junit.jupiter.api.DisplayName
 
 private val logger = KotlinLogging.logger {}
 
-/**
- * Base class for all service unit tests.
- * Provides common setup, logging, and assertion utilities.
- *
- * Usage:
- * ```
- * class MyServiceTest : BaseServiceTest() {
- *     private lateinit var myService: MyService
- *
- *     @BeforeEach
- *     override fun setUp() {
- *         super.setUp()
- *         myService = MyService(mockRepository)
- *     }
- * }
- * ```
- */
 @DisplayName("Service Unit Tests")
 @Suppress("unused")
 abstract class BaseServiceTest {
+    protected val accessTokenExpiration = 86400000L
+    protected val refreshTokenExpiration = 86400000L
+    protected val faker = Faker()
 
     @BeforeEach
     open fun setUp() {

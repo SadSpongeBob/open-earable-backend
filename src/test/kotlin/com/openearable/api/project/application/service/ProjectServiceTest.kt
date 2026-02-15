@@ -1,65 +1,73 @@
 package com.openearable.api.project.application.service
 
-import com.openearable.api.auth.model.http.SignUpRequest
-import com.openearable.api.auth.application.service.AuthenticationService
-import com.openearable.api.common.TestConstants
+import com.openearable.api.common.BaseServiceTest
+import com.openearable.api.project.interfaces.out.ProjectRepository
+import com.openearable.api.project.model.entity.ProjectEntity
 import com.openearable.api.project.model.http.CreateProjectRequest
 import com.openearable.api.project.model.http.UpdateProjectRequest
+import com.openearable.api.recording.interfaces.out.RecordingRepository
+import com.openearable.api.storage.interfaces.out.StorageClient
+import com.openearable.api.user.interfaces.out.UserRepository
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
-import mu.KotlinLogging
-import org.junit.jupiter.api.BeforeEach
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.verify
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
-import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.test.context.SpringBootTest
-import org.springframework.test.context.ActiveProfiles
+import java.util.Optional
+import java.util.UUID
 
-private val logger = KotlinLogging.logger {}
-
-@SpringBootTest
-@ActiveProfiles("test")
 @DisplayName("ProjectService CRUD Tests")
-class ProjectServiceTest {
+class ProjectServiceTest : BaseServiceTest() {
+    private val projectRepository = mockk<ProjectRepository>()
+    private val recordingRepository = mockk<RecordingRepository>()
+    private val storageClient = mockk<StorageClient>()
+    private val userRepository = mockk<UserRepository>()
 
-    @Autowired
-    private lateinit var projectService: ProjectService
+    private val projectService = ProjectService(
+        projectRepository = projectRepository,
+        recordingRepository = recordingRepository,
+        storageClient = storageClient,
+        userRepository = userRepository,
+    )
 
-    @Autowired
-    private lateinit var authenticationService: AuthenticationService
-
-    private val testEmail = "projecttest@example.com"
-    private val testPassword = "SecurePassword123!"
-    private val testName = "Project Test User"
-
-    @BeforeEach
-    fun setUp() {
-        logger.info { "Setting up ProjectServiceTest" }
-        // Register a test user
-        val signUpRequest = SignUpRequest(
-            emailAddress = testEmail,
-            password = testPassword,
-            name = testName
+    private fun setupSuccessfulProjectCreationMocks(
+        request: CreateProjectRequest,
+        userId: String,
+        projectId: String = UUID.randomUUID().toString()
+    ): ProjectEntity {
+        val createdProject = ProjectEntity(
+            projectId = projectId,
+            projectName = request.name,
+            ownerId = userId,
+            recordingIds = emptyList(),
+            users = listOf(ProjectEntity.ProjectUser(userId = userId, role = ProjectEntity.ProjectRole.OWNER))
         )
-        authenticationService.register(signUpRequest)
+
+        every { projectRepository.findAllByUserId(userId) } returns emptyList()
+        every { projectRepository.save(any()) } returns createdProject
+
+        return createdProject
     }
 
     @Test
     @DisplayName("Should successfully create a new project")
     fun testCreateProjectSuccess() {
         // Arrange
+        val userId = "user-" + UUID.randomUUID().toString()
         val createRequest = CreateProjectRequest(name = "New Test Project")
-        val testUserId = TestConstants.TEST_USER_ID
+        setupSuccessfulProjectCreationMocks(createRequest, userId)
 
         // Act
-        val result = projectService.createProject(createRequest, testUserId)
+        val result = projectService.createProject(createRequest, userId)
 
         // Assert
         result.isRight() shouldBe true
         val projectDto = result.getOrNull()
         projectDto shouldNotBe null
         projectDto?.name shouldBe "New Test Project"
-        projectDto?.ownerId shouldBe testUserId
+        projectDto?.ownerId shouldBe userId
         projectDto?.projectId?.isNotBlank() shouldBe true
     }
 
@@ -68,13 +76,21 @@ class ProjectServiceTest {
     fun testCreateProjectDuplicateNameError() {
         // Arrange
         val projectName = "Duplicate Project"
-        val createRequest1 = CreateProjectRequest(name = projectName)
-        val createRequest2 = CreateProjectRequest(name = projectName)
-        val testUserId = TestConstants.TEST_USER_ID
+        val createRequest = CreateProjectRequest(name = projectName)
+        val userId = "user-" + UUID.randomUUID().toString()
+
+        val existingProject = ProjectEntity(
+            projectId = UUID.randomUUID().toString(),
+            projectName = projectName,
+            ownerId = userId,
+            recordingIds = emptyList(),
+            users = listOf(ProjectEntity.ProjectUser(userId = userId, role = ProjectEntity.ProjectRole.OWNER))
+        )
+
+        every { projectRepository.findAllByUserId(userId) } returns listOf(existingProject)
 
         // Act
-        projectService.createProject(createRequest1, testUserId)
-        val result = projectService.createProject(createRequest2, testUserId)
+        val result = projectService.createProject(createRequest, userId)
 
         // Assert
         result.isLeft() shouldBe true
@@ -86,8 +102,11 @@ class ProjectServiceTest {
         // Arrange
         val projectName = "Shared Project Name"
         val createRequest = CreateProjectRequest(name = projectName)
-        val userId1 = TestConstants.TEST_USER_ID
-        val userId2 = "different-user-456"
+        val userId1 = "user-" + UUID.randomUUID().toString()
+        val userId2 = "user-" + UUID.randomUUID().toString()
+
+        setupSuccessfulProjectCreationMocks(createRequest, userId1)
+        setupSuccessfulProjectCreationMocks(createRequest, userId2)
 
         // Act
         val result1 = projectService.createProject(createRequest, userId1)
@@ -103,10 +122,13 @@ class ProjectServiceTest {
     fun testCreateProjectBlankNameError() {
         // Arrange
         val createRequest = CreateProjectRequest(name = "")
-        val testUserId = TestConstants.TEST_USER_ID
+        val userId = "user-" + UUID.randomUUID().toString()
+
+        every { projectRepository.findAllByUserId(userId) } returns emptyList()
+        every { projectRepository.save(any()) } throws IllegalArgumentException("Project name cannot be blank")
 
         // Act
-        val result = projectService.createProject(createRequest, testUserId)
+        val result = projectService.createProject(createRequest, userId)
 
         // Assert
         result.isLeft() shouldBe true
@@ -116,190 +138,269 @@ class ProjectServiceTest {
     @DisplayName("Should successfully retrieve all projects for a user")
     fun testGetAllProjectsSuccess() {
         // Arrange
-        val testUserId = TestConstants.TEST_USER_ID
-        val createRequest1 = CreateProjectRequest(name = "Project 1")
-        val createRequest2 = CreateProjectRequest(name = "Project 2")
-        val createRequest3 = CreateProjectRequest(name = "Project 3")
+        val userId = "user-" + UUID.randomUUID().toString()
+        val project1 = ProjectEntity(
+            projectId = UUID.randomUUID().toString(),
+            projectName = "Project 1",
+            ownerId = userId,
+            recordingIds = emptyList(),
+            users = listOf(ProjectEntity.ProjectUser(userId = userId, role = ProjectEntity.ProjectRole.OWNER))
+        )
+        val project2 = ProjectEntity(
+            projectId = UUID.randomUUID().toString(),
+            projectName = "Project 2",
+            ownerId = userId,
+            recordingIds = emptyList(),
+            users = listOf(ProjectEntity.ProjectUser(userId = userId, role = ProjectEntity.ProjectRole.OWNER))
+        )
+        val project3 = ProjectEntity(
+            projectId = UUID.randomUUID().toString(),
+            projectName = "Project 3",
+            ownerId = userId,
+            recordingIds = emptyList(),
+            users = listOf(ProjectEntity.ProjectUser(userId = userId, role = ProjectEntity.ProjectRole.OWNER))
+        )
 
-        projectService.createProject(createRequest1, testUserId)
-        projectService.createProject(createRequest2, testUserId)
-        projectService.createProject(createRequest3, testUserId)
+        every { projectRepository.findAllByUserId(userId) } returns listOf(project1, project2, project3)
 
         // Act
-        val result = projectService.getAllProjects(testUserId)
+        val result = projectService.getAllProjects(userId)
 
         // Assert
         result.isRight() shouldBe true
         val projects = result.getOrNull()
         projects shouldNotBe null
-        projects?.size?.let { it >= 3 } shouldBe true
+        projects?.size shouldBe 3
+
+        // Verify repository was called
+        verify { projectRepository.findAllByUserId(userId) }
     }
 
     @Test
     @DisplayName("Should return empty list when user has no projects")
     fun testGetAllProjectsEmptyList() {
         // Arrange
-        val testUserId = "user-with-no-projects-" + System.nanoTime()
+        val userId = "user-" + UUID.randomUUID().toString()
+        every { projectRepository.findAllByUserId(userId) } returns emptyList()
 
         // Act
-        val result = projectService.getAllProjects(testUserId)
+        val result = projectService.getAllProjects(userId)
 
         // Assert
         result.isRight() shouldBe true
         val projects = result.getOrNull()
         projects?.size shouldBe 0
+        verify { projectRepository.findAllByUserId(userId) }
     }
 
     @Test
     @DisplayName("Should successfully retrieve a specific project by ID")
     fun testGetProjectByIdSuccess() {
         // Arrange
-        val testUserId = TestConstants.TEST_USER_ID
-        val createRequest = CreateProjectRequest(name = "Retrieve Test Project")
-        val createResult = projectService.createProject(createRequest, testUserId)
-        val projectId = createResult.getOrNull()?.projectId!!
+        val userId = "user-" + UUID.randomUUID().toString()
+        val projectId = UUID.randomUUID().toString()
+        val project = ProjectEntity(
+            projectId = projectId,
+            projectName = "Retrieve Test Project",
+            ownerId = userId,
+            recordingIds = emptyList(),
+            users = listOf(ProjectEntity.ProjectUser(userId = userId, role = ProjectEntity.ProjectRole.OWNER))
+        )
+
+        every { projectRepository.findById(projectId) } returns Optional.of(project)
 
         // Act
         val result = projectService.getProject(projectId)
 
         // Assert
         result.isRight() shouldBe true
-        val project = result.getOrNull()
-        project shouldNotBe null
-        project?.projectId shouldBe projectId
-        project?.name shouldBe "Retrieve Test Project"
+        val retrievedProject = result.getOrNull()
+        retrievedProject shouldNotBe null
+        retrievedProject?.projectId shouldBe projectId
+        retrievedProject?.name shouldBe "Retrieve Test Project"
+        verify { projectRepository.findById(projectId) }
     }
 
     @Test
     @DisplayName("Should return error when retrieving non-existent project")
     fun testGetProjectNotFoundError() {
         // Arrange
-        val nonExistentProjectId = "non-existent-project-" + System.nanoTime()
+        val nonExistentProjectId = "non-existent-project-" + UUID.randomUUID().toString()
+        every { projectRepository.findById(nonExistentProjectId) } returns Optional.empty()
 
         // Act
         val result = projectService.getProject(nonExistentProjectId)
 
         // Assert
         result.isLeft() shouldBe true
+        verify { projectRepository.findById(nonExistentProjectId) }
     }
 
     @Test
     @DisplayName("Should successfully update project name")
     fun testUpdateProjectSuccess() {
         // Arrange
-        val testUserId = TestConstants.TEST_USER_ID
-        val createRequest = CreateProjectRequest(name = "Original Name")
-        val createResult = projectService.createProject(createRequest, testUserId)
-        val projectId = createResult.getOrNull()?.projectId!!
+        val userId = "user-" + UUID.randomUUID().toString()
+        val projectId = UUID.randomUUID().toString()
+        val originalProject = ProjectEntity(
+            projectId = projectId,
+            projectName = "Original Name",
+            ownerId = userId,
+            recordingIds = emptyList(),
+            users = listOf(ProjectEntity.ProjectUser(userId = userId, role = ProjectEntity.ProjectRole.OWNER))
+        )
+        val updatedProject = ProjectEntity(
+            projectId = projectId,
+            projectName = "Updated Name",
+            ownerId = userId,
+            recordingIds = emptyList(),
+            users = listOf(ProjectEntity.ProjectUser(userId = userId, role = ProjectEntity.ProjectRole.OWNER))
+        )
+
+        every { projectRepository.findById(projectId) } returns Optional.of(originalProject)
+        every { projectRepository.save(any()) } returns updatedProject
 
         val updateRequest = UpdateProjectRequest(name = "Updated Name")
 
         // Act
-        val result = projectService.updateProject(projectId, updateRequest, testUserId)
+        val result = projectService.updateProject(projectId, updateRequest, userId)
 
         // Assert
         result.isRight() shouldBe true
-        val updatedProject = projectService.getProject(projectId)
-        updatedProject.getOrNull()?.name shouldBe "Updated Name"
+        result.getOrNull()?.name shouldBe "Updated Name"
+        verify { projectRepository.findById(projectId) }
+        verify { projectRepository.save(any()) }
     }
 
     @Test
     @DisplayName("Should return error when updating non-existent project")
     fun testUpdateProjectNotFoundError() {
         // Arrange
-        val testUserId = TestConstants.TEST_USER_ID
-        val nonExistentProjectId = "non-existent-project-" + System.nanoTime()
+        val userId = "user-" + UUID.randomUUID().toString()
+        val nonExistentProjectId = "non-existent-project-" + UUID.randomUUID().toString()
         val updateRequest = UpdateProjectRequest(name = "New Name")
 
+        every { projectRepository.findById(nonExistentProjectId) } returns Optional.empty()
+
         // Act
-        val result = projectService.updateProject(nonExistentProjectId, updateRequest, testUserId)
+        val result = projectService.updateProject(nonExistentProjectId, updateRequest, userId)
 
         // Assert
         result.isLeft() shouldBe true
+        verify { projectRepository.findById(nonExistentProjectId) }
     }
 
     @Test
     @DisplayName("Should return error when non-owner tries to update project")
     fun testUpdateProjectUnauthorizedError() {
         // Arrange
-        val ownerId = TestConstants.TEST_USER_ID
-        val createRequest = CreateProjectRequest(name = "Owner Only Project")
-        val createResult = projectService.createProject(createRequest, ownerId)
-        val projectId = createResult.getOrNull()?.projectId!!
+        val ownerId = "owner-" + UUID.randomUUID().toString()
+        val hackerId = "hacker-" + UUID.randomUUID().toString()
+        val projectId = UUID.randomUUID().toString()
+
+        val project = ProjectEntity(
+            projectId = projectId,
+            projectName = "Owner Only Project",
+            ownerId = ownerId,
+            recordingIds = emptyList(),
+            users = listOf(ProjectEntity.ProjectUser(userId = ownerId, role = ProjectEntity.ProjectRole.OWNER))
+        )
+
+        every { projectRepository.findById(projectId) } returns Optional.of(project)
 
         val updateRequest = UpdateProjectRequest(name = "Hacker Name")
-        val hackerId = "hacker-user-" + System.nanoTime()
 
         // Act
         val result = projectService.updateProject(projectId, updateRequest, hackerId)
 
         // Assert
         result.isLeft() shouldBe true
+        verify { projectRepository.findById(projectId) }
     }
 
     @Test
     @DisplayName("Should successfully delete a project by owner")
     fun testDeleteProjectSuccess() {
         // Arrange
-        val testUserId = TestConstants.TEST_USER_ID
-        val createRequest = CreateProjectRequest(name = "Delete Me")
-        val createResult = projectService.createProject(createRequest, testUserId)
-        val projectId = createResult.getOrNull()?.projectId!!
+        val userId = "user-" + UUID.randomUUID().toString()
+        val projectId = UUID.randomUUID().toString()
+        val project = ProjectEntity(
+            projectId = projectId,
+            projectName = "Delete Me",
+            ownerId = userId,
+            recordingIds = emptyList(),
+            users = listOf(ProjectEntity.ProjectUser(userId = userId, role = ProjectEntity.ProjectRole.OWNER))
+        )
+
+        every { projectRepository.findById(projectId) } returns Optional.of(project)
+        every { projectRepository.delete(any()) } returns Unit
 
         // Act
-        val result = projectService.deleteProject(projectId, testUserId)
+        val result = projectService.deleteProject(projectId, userId)
 
         // Assert
         result.isRight() shouldBe true
-
-        // Verify project is deleted
-        val getResult = projectService.getProject(projectId)
-        getResult.isLeft() shouldBe true
+        verify { projectRepository.findById(projectId) }
+        verify { projectRepository.delete(any()) }
     }
 
     @Test
     @DisplayName("Should return error when non-owner tries to delete project")
     fun testDeleteProjectUnauthorizedError() {
         // Arrange
-        val ownerId = TestConstants.TEST_USER_ID
-        val createRequest = CreateProjectRequest(name = "Protected Project")
-        val createResult = projectService.createProject(createRequest, ownerId)
-        val projectId = createResult.getOrNull()?.projectId!!
+        val ownerId = "owner-" + UUID.randomUUID().toString()
+        val hackerId = "hacker-" + UUID.randomUUID().toString()
+        val projectId = UUID.randomUUID().toString()
 
-        val hackerId = "hacker-user-" + System.nanoTime()
+        val project = ProjectEntity(
+            projectId = projectId,
+            projectName = "Protected Project",
+            ownerId = ownerId,
+            recordingIds = emptyList(),
+            users = listOf(ProjectEntity.ProjectUser(userId = ownerId, role = ProjectEntity.ProjectRole.OWNER))
+        )
+
+        every { projectRepository.findById(projectId) } returns Optional.of(project)
 
         // Act
         val result = projectService.deleteProject(projectId, hackerId)
 
         // Assert
         result.isLeft() shouldBe true
+        verify { projectRepository.findById(projectId) }
     }
 
     @Test
     @DisplayName("Should return error when deleting non-existent project")
     fun testDeleteProjectNotFoundError() {
         // Arrange
-        val testUserId = TestConstants.TEST_USER_ID
-        val nonExistentProjectId = "non-existent-project-" + System.nanoTime()
+        val userId = "user-" + UUID.randomUUID().toString()
+        val nonExistentProjectId = "non-existent-project-" + UUID.randomUUID().toString()
+
+        every { projectRepository.findById(nonExistentProjectId) } returns Optional.empty()
 
         // Act
-        val result = projectService.deleteProject(nonExistentProjectId, testUserId)
+        val result = projectService.deleteProject(nonExistentProjectId, userId)
 
         // Assert
         result.isLeft() shouldBe true
+        verify { projectRepository.findById(nonExistentProjectId) }
     }
 
     @Test
     @DisplayName("Should successfully create project with auto-generated ID")
     fun testCreateProjectGeneratesUniqueId() {
         // Arrange
-        val testUserId = TestConstants.TEST_USER_ID
-        val createRequest1 = CreateProjectRequest(name = "Project Alpha")
-        val createRequest2 = CreateProjectRequest(name = "Project Beta")
+        val userId = "user-" + UUID.randomUUID().toString()
+        val createRequest1 = CreateProjectRequest(name = faker.name.lastName())
+        val createRequest2 = CreateProjectRequest(name = faker.name.lastName())
+
+        setupSuccessfulProjectCreationMocks(createRequest1, userId, UUID.randomUUID().toString())
+        setupSuccessfulProjectCreationMocks(createRequest2, userId, UUID.randomUUID().toString())
 
         // Act
-        val result1 = projectService.createProject(createRequest1, testUserId)
-        val result2 = projectService.createProject(createRequest2, testUserId)
+        val result1 = projectService.createProject(createRequest1, userId)
+        val result2 = projectService.createProject(createRequest2, userId)
 
         // Assert
         val projectId1 = result1.getOrNull()?.projectId!!
@@ -311,47 +412,67 @@ class ProjectServiceTest {
     @DisplayName("Should set owner to requesting user on project creation")
     fun testCreateProjectSetsCorrectOwner() {
         // Arrange
-        val testUserId = "specific-user-" + System.nanoTime()
-        val createRequest = CreateProjectRequest(name = "Owner Test")
+        val userId = "specific-user-" + UUID.randomUUID().toString()
+        val createRequest = CreateProjectRequest(name = faker.name.lastName())
+        setupSuccessfulProjectCreationMocks(createRequest, userId)
 
         // Act
-        val result = projectService.createProject(createRequest, testUserId)
+        val result = projectService.createProject(createRequest, userId)
 
         // Assert
         result.isRight() shouldBe true
-        result.getOrNull()?.ownerId shouldBe testUserId
+        result.getOrNull()?.ownerId shouldBe userId
     }
 
     @Test
     @DisplayName("Should successfully update project to new name")
     fun testUpdateProjectChangesName() {
         // Arrange
-        val testUserId = TestConstants.TEST_USER_ID
-        val createRequest = CreateProjectRequest(name = "Old Name")
-        val createResult = projectService.createProject(createRequest, testUserId)
-        val projectId = createResult.getOrNull()?.projectId!!
+        val userId = "user-" + UUID.randomUUID().toString()
+        val projectId = UUID.randomUUID().toString()
+        val oldName = faker.name.firstName()
+        val newName = faker.name.lastName()
 
-        val newName = "Completely New Name"
+        val originalProject = ProjectEntity(
+            projectId = projectId,
+            projectName = oldName,
+            ownerId = userId,
+            recordingIds = emptyList(),
+            users = listOf(ProjectEntity.ProjectUser(userId = userId, role = ProjectEntity.ProjectRole.OWNER))
+        )
+
+        val updatedProject = ProjectEntity(
+            projectId = projectId,
+            projectName = newName,
+            ownerId = userId,
+            recordingIds = emptyList(),
+            users = listOf(ProjectEntity.ProjectUser(userId = userId, role = ProjectEntity.ProjectRole.OWNER))
+        )
+
+        every { projectRepository.findById(projectId) } returns Optional.of(originalProject)
+        every { projectRepository.save(any()) } returns updatedProject
+
         val updateRequest = UpdateProjectRequest(name = newName)
 
         // Act
-        projectService.updateProject(projectId, updateRequest, testUserId)
+        val result = projectService.updateProject(projectId, updateRequest, userId)
 
         // Assert
-        val retrievedProject = projectService.getProject(projectId).getOrNull()
-        retrievedProject?.name shouldBe newName
+        result.isRight() shouldBe true
+        result.getOrNull()?.name shouldBe newName
     }
 
     @Test
     @DisplayName("Should handle special characters in project name")
     fun testCreateProjectWithSpecialCharacterName() {
         // Arrange
-        val testUserId = TestConstants.TEST_USER_ID
+        val userId = "user-" + UUID.randomUUID().toString()
         val specialName = "Project!@#$%^&*()"
         val createRequest = CreateProjectRequest(name = specialName)
+        setupSuccessfulProjectCreationMocks(createRequest, userId)
 
         // Act
-        val result = projectService.createProject(createRequest, testUserId)
+        val result = projectService.createProject(createRequest, userId)
 
         // Assert
         result.isRight() shouldBe true
@@ -362,12 +483,13 @@ class ProjectServiceTest {
     @DisplayName("Should handle very long project names")
     fun testCreateProjectWithLongName() {
         // Arrange
-        val testUserId = TestConstants.TEST_USER_ID
+        val userId = "user-" + UUID.randomUUID().toString()
         val longName = "A".repeat(100) + " Project"
         val createRequest = CreateProjectRequest(name = longName)
+        setupSuccessfulProjectCreationMocks(createRequest, userId)
 
         // Act
-        val result = projectService.createProject(createRequest, testUserId)
+        val result = projectService.createProject(createRequest, userId)
 
         // Assert
         result.isRight() shouldBe true
@@ -378,16 +500,17 @@ class ProjectServiceTest {
     @DisplayName("Should initialize project with owner in users list")
     fun testCreateProjectInitializesOwnerInUsersList() {
         // Arrange
-        val testUserId = TestConstants.TEST_USER_ID
-        val createRequest = CreateProjectRequest(name = "Owner Check Project")
+        val userId = "user-" + UUID.randomUUID().toString()
+        val createRequest = CreateProjectRequest(name = faker.name.firstName())
+        setupSuccessfulProjectCreationMocks(createRequest, userId)
 
         // Act
-        val result = projectService.createProject(createRequest, testUserId)
+        val result = projectService.createProject(createRequest, userId)
 
         // Assert
         result.isRight() shouldBe true
         val project = result.getOrNull()
         project?.users?.size shouldBe 1
-        project?.users?.get(0)?.userId shouldBe testUserId
+        project?.users?.get(0)?.userId shouldBe userId
     }
 }

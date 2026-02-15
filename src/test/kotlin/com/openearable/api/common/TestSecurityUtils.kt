@@ -30,8 +30,8 @@ object TestSecurityUtils {
      */
     @Suppress("unused")
     fun createTestUserDetails(
-        username: String = TestConstants.TEST_USER_ID,
-        password: String = TestConstants.TEST_USER_PASSWORD,
+        username: String ,
+        password: String ,
         authorities: Collection<GrantedAuthority> = emptyList(),
     ): UserDetails {
         return User.builder()
@@ -49,8 +49,8 @@ object TestSecurityUtils {
      * Create an Authentication token for testing
      */
     fun createTestAuthenticationToken(
-        principal: String = TestConstants.TEST_USER_ID,
-        credentials: String = TestConstants.TEST_USER_PASSWORD,
+        principal: String ,
+        credentials: String ,
         authorities: Collection<GrantedAuthority> = emptyList(),
     ): Authentication {
         return UsernamePasswordAuthenticationToken(principal, credentials, authorities)
@@ -61,10 +61,10 @@ object TestSecurityUtils {
      */
     @Suppress("unused")
     fun setAuthenticationForTest(
-        userId: String = TestConstants.TEST_USER_ID,
+        userId: String ,
         authorities: Collection<GrantedAuthority> = emptyList(),
     ) {
-        val authentication = createTestAuthenticationToken(userId, authorities = authorities)
+        val authentication = createTestAuthenticationToken(userId, "", authorities)
         val context: SecurityContext = SecurityContextHolder.createEmptyContext()
         context.authentication = authentication
         SecurityContextHolder.setContext(context)
