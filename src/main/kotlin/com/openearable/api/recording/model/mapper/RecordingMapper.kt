@@ -28,9 +28,6 @@ object RecordingMapper {
             thumbnailKey = thumbnailKey,
         )
 
-    fun copyEntity(request: UpdateRecordingRequest, entity: RecordingEntity): RecordingEntity =
-        entity.copy(name = request.name)
-
     fun mapEntityToDto(entity: RecordingEntity, thumbnailUrl: String?): RecordingDto =
         RecordingDto(
             recordingId = entity.recordingId,
