@@ -121,7 +121,7 @@ class UserService(
             .flatMap { it }
     }
 
-    fun deleteUser(userId: String): Either<ResourceError, Unit> {
+    fun deleteAccount(userId: String): Either<ResourceError, Unit> {
         return Either.catch {
                 val user =
                     userRepository.findById(userId).orElseThrow {
