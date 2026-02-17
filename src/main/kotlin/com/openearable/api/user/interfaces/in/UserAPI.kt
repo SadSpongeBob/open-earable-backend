@@ -61,10 +61,10 @@ class UserAPI(
     }
 
     @DeleteMapping
-    fun deleteUser(authentication: Authentication): RestResponse {
+    fun deleteAccount(authentication: Authentication): RestResponse {
         val userId = authenticationService.extractUserIdFromAuth(authentication)
         return userService
-            .deleteUser(userId)
+            .deleteAccount(userId)
             .fold(ifLeft = { RestResponse.ko(it) }, ifRight = { RestResponse.noContent(it) })
     }
 }

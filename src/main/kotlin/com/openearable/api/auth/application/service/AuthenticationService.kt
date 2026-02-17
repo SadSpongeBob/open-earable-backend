@@ -12,6 +12,7 @@ import com.openearable.api.auth.model.http.AuthenticationResponse
 import com.openearable.api.auth.model.http.RefreshTokenRequest
 import com.openearable.api.auth.model.http.SignUpRequest
 import com.openearable.api.auth.model.http.UpdateProfileRequest
+import com.openearable.api.auth.model.mapper.AuthMapper
 import com.openearable.api.common.model.error.ResourceError
 import com.openearable.api.user.interfaces.out.UserRepository
 import com.openearable.api.user.model.mapper.UserMapper
@@ -81,7 +82,7 @@ class AuthenticationService(
                         val accessToken = createAccessToken(userDetails)
                         val refreshToken = createRefreshToken(userDetails)
 
-                        AuthenticationResponse(accessToken, refreshToken).right()
+                        AuthMapper.mapToAuthenticationResponse(accessToken, refreshToken).right()
                     }
 
                     true -> {
@@ -135,7 +136,7 @@ class AuthenticationService(
                 val accessToken = createAccessToken(user)
                 val refreshToken = createRefreshToken(user)
 
-                AuthenticationResponse(accessToken = accessToken, refreshToken = refreshToken)
+                AuthMapper.mapToAuthenticationResponse(accessToken, refreshToken)
             }
             .onLeft {
                 logger.error {
@@ -176,11 +177,7 @@ class AuthenticationService(
                                     refreshTokenRepository.delete(refreshToken)
                                     val newAccessToken = createAccessToken(currentUserDetails)
                                     val newRefreshToken = createRefreshToken(currentUserDetails)
-                                    AuthenticationResponse(
-                                            accessToken = newAccessToken,
-                                            refreshToken = newRefreshToken,
-                                        )
-                                        .right()
+                                    AuthMapper.mapToAuthenticationResponse(newAccessToken, newRefreshToken).right()
                                 }
 
                                 false -> {
@@ -237,7 +234,7 @@ class AuthenticationService(
      * @author mayasjain
      */
     @Transactional
-    fun updateProfile(request: UpdateProfileRequest, userId: String): Either<ResourceError, Unit> {
+    fun updateUser(request: UpdateProfileRequest, userId: String): Either<ResourceError, Unit> {
         return Either.catch {
                 if (!request.isValid().first) {
                     return@catch request.isValid().second?.let {
@@ -263,18 +260,7 @@ class AuthenticationService(
                         .left()
                 }
 
-                val updatedUser =
-                    currentUser.copy(
-                        name = request.name.trim(),
-                        emailAddress = request.emailAddress.trim().lowercase(),
-                        password =
-                            if (!request.password.isNullOrBlank()) {
-                                encoder.encode(request.password.trim())
-                            } else {
-                                currentUser.password
-                            },
-                    )
-
+                val updatedUser = AuthMapper.updateUser(currentUser, request, encoder)
                 userRepository.save(updatedUser)
                 Unit.right()
             }
