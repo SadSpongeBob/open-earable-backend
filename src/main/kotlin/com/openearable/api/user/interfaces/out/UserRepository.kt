@@ -8,8 +8,4 @@ import org.springframework.stereotype.Repository
 @Repository
 interface UserRepository : ElasticsearchRepository<UserEntity, String> {
     fun findByEmailAddress(emailAddress: String): Optional<UserEntity>
-
-    fun existsByEmailAddress(emailAddress: String): Boolean
-
-    fun findAllByUserIdIn(userIds: Collection<String>): List<UserEntity>
 }

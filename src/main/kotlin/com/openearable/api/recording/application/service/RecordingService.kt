@@ -33,7 +33,7 @@ class RecordingService(
     private val recordingRepository: RecordingRepository,
     private val projectRepository: ProjectRepository,
 ) {
-    fun uploadRecording(
+    fun startUpload(
         request: UploadRecordingRequest,
         userId: String,
     ): Either<ResourceError, UploadRecordingResponse> {
@@ -185,7 +185,7 @@ class RecordingService(
                         }
                     }
 
-                    val updatedRecording = RecordingMapper.copyEntity(request, recording)
+                    val updatedRecording = recording.copy(name = request.name)
                     val saved = recordingRepository.save(updatedRecording)
 
                     val thumbnailUrl = saved.thumbnailKey?.let { storageClient.generateGetUrl(it) }
