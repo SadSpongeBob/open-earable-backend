@@ -23,6 +23,15 @@ class TokenService(
             return SecretKeySpec(keyBytes, 0, keyBytes.size, algorithm)
         }
 
+    /**
+     * Generates a signed JWT token with subject, expiration, and optional claims.
+     *
+     * @param subject User ID for the token
+     * @param expiration Token expiration date
+     * @param additionalClaims Optional claims to include
+     * @return Signed JWT token string
+     * @author SadSpongebob
+     */
     fun generateToken(
         subject: String,
         expiration: Date,
@@ -38,6 +47,16 @@ class TokenService(
             .compact()
     }
 
+    /**
+     * Extracts user ID from JWT token, validating signature and expiration.
+     *
+     * @param token JWT token to parse
+     * @return User ID (subject claim)
+     * @throws ExpiredJwtException if token expired
+     * @throws SignatureException if signature invalid
+     * @throws MalformedJwtException if token malformed
+     * @author SadSpongebob
+     */
     @Throws(
         ExpiredJwtException::class,
         UnsupportedJwtException::class,
