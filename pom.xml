@@ -24,6 +24,15 @@
                 <studentCode>[REDACTED]</studentCode>
             </properties>
         </developer>
+        <developer>
+            <name>Mayas Jain</name>
+            <email>[REDACTED]@student.kit.edu</email>
+            <properties>
+                <gitUsername>Mayas Jain</gitUsername>
+                <studentNr>[REDACTED]</studentNr>
+                <studentCode>[REDACTED]</studentCode>
+            </properties>
+        </developer>
 	</developers>
 	<scm>
 		<connection/>

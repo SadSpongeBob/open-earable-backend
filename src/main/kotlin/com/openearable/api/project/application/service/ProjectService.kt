@@ -37,6 +37,14 @@ class ProjectService(
     private val storageClient: StorageClient,
     private val userRepository: UserRepository,
 ) {
+    /**
+     * Creates a new project for the user, ensuring unique project name.
+     *
+     * @param request Project creation details
+     * @param userId User creating the project
+     * @return ProjectDto with empty recordings list
+     * @author SadSpongebob
+     */
     fun createProject(
         request: CreateProjectRequest,
         userId: String,
@@ -99,6 +107,15 @@ class ProjectService(
             .flatMap { it }
     }
 
+    /**
+     * Updates project details if user has write access.
+     *
+     * @param projectId Project to update
+     * @param request Updated project data
+     * @param userId User performing update
+     * @return Updated ProjectMetadata
+     * @author SadSpongebob
+     */
     fun updateProject(
         projectId: String,
         request: UpdateProjectRequest,
@@ -151,6 +168,15 @@ class ProjectService(
             .flatMap { it }
     }
 
+    /**
+     * Adds a user to project, checking membership and ownership permissions.
+     *
+     * @param projectId Project to add user to
+     * @param request User email and role to add
+     * @param userId Current user (must be owner)
+     * @return Updated list of ProjectUserDto
+     * @author mayasjain
+     */
     fun addUser(
         projectId: String,
         request: AddProjectUserRequest,
@@ -211,6 +237,14 @@ class ProjectService(
             .flatMap { it }
     }
 
+    /**
+     * Updates a project member's role, preventing OWNER role assignment.
+     *
+     * @param projectId Project containing user
+     * @param request User ID and new role
+     * @param userId Current user (must be owner)
+     * @return Updated list of ProjectUserDto
+     */
     fun updateUserRole(
         projectId: String,
         request: UpdateProjectUserRequest,
@@ -263,6 +297,13 @@ class ProjectService(
             .flatMap { it }
     }
 
+    /**
+     * Deletes project and all associated recordings and storage files. Only owner can delete.
+     *
+     * @param projectId Project to delete
+     * @param userId Current user (must be owner)
+     * @return Unit on success
+     */
     fun deleteProject(projectId: String, userId: String): Either<ResourceError, Unit> {
         return Either.catch {
                 val projectOptional = projectRepository.findById(projectId)
@@ -302,6 +343,13 @@ class ProjectService(
             .flatMap { it }
     }
 
+    /**
+     * Removes user from project. Owner cannot leave.
+     *
+     * @param projectId Project to leave
+     * @param userId User leaving the project
+     * @return Unit on success
+     */
     fun leaveProject(projectId: String, userId: String): Either<ResourceError, Unit> {
         return Either.catch {
                 val projectOptional = projectRepository.findById(projectId)
@@ -337,6 +385,14 @@ class ProjectService(
             .flatMap { it }
     }
 
+    /**
+     * Removes a user from project. Only owner can remove members.
+     *
+     * @param projectId Project to remove user from
+     * @param objectId User ID to remove
+     * @param userId Current user (must be owner)
+     * @return Unit on success
+     */
     fun removeUser(
         projectId: String,
         objectId: String,
@@ -376,6 +432,13 @@ class ProjectService(
             .flatMap { it }
     }
 
+    /**
+     * Duplicates project with all completed recordings and files. User must be project member.
+     *
+     * @param projectId Project to duplicate
+     * @param userId Current user (must be member)
+     * @return ProjectMetadata of duplicated project
+     */
     fun duplicateProject(
         projectId: String,
         userId: String,
@@ -418,6 +481,13 @@ class ProjectService(
             .flatMap { it }
     }
 
+    /**
+     * Moves recordings between projects or to unassigned. Requires write access to source/target projects.
+     *
+     * @param request Recording IDs and target project
+     * @param userId Current user
+     * @return Updated RecordingDto list
+     */
     fun moveRecordings(
         request: MoveRecordingRequest,
         userId: String,
