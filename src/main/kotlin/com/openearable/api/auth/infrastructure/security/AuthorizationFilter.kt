@@ -18,6 +18,15 @@ class AuthorizationFilter(
     private val userDetailsService: AuthUserDetailsService,
     private val tokenService: TokenService,
 ) : OncePerRequestFilter() {
+    /**
+     * Extracts JWT from Authorization header and populates SecurityContext with user details.
+     *
+     * @param request HTTP request
+     * @param response HTTP response
+     * @param filterChain Filter chain
+     * @throws Exception if processing fails
+     * @author SadSpongebob
+     */
     @Throws(Exception::class)
     override fun doFilterInternal(
         request: HttpServletRequest,
