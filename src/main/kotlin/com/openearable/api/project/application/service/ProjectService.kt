@@ -351,38 +351,32 @@ class ProjectService(
      * @return Unit on success
      */
     fun leaveProject(projectId: String, userId: String): Either<ResourceError, Unit> {
-        return Either.catch {
-                val projectOptional = projectRepository.findById(projectId)
-                if (projectOptional.isEmpty) {
-                    return@catch ResourceError.NotFoundError(projectId, "Project with projectId")
-                        .left()
-                }
-
-                val project = projectOptional.get()
-
-                if (project.ownerId == userId) {
-                    return@catch ResourceError.BadRequestError(
-                            "Project owner cannot leave the project"
-                        )
-                        .left()
-                }
-
-                val projectUser = project.users.find { it.userId == userId }
-                if (projectUser == null) {
-                    return@catch ResourceError.NotFoundError(userId, "User").left()
-                }
-
-                project.users = project.users.minus(projectUser)
-
-                projectRepository.save(project).let { Unit }.right()
+        return wrapServiceOperation {
+            val projectOptional = projectRepository.findById(projectId)
+            if (projectOptional.isEmpty) {
+                return@wrapServiceOperation ResourceError.NotFoundError(projectId, "Project with projectId")
+                    .left()
             }
-            .onLeft {
-                logger.error {
-                    "An unexpected error occurred: ${it.message}, and the stackTrace is: ${it.stackTraceToString()}"
-                }
+
+            val project = projectOptional.get()
+
+            if (project.ownerId == userId) {
+                return@wrapServiceOperation ResourceError.BadRequestError(
+                        "Project owner cannot leave the project"
+                    )
+                    .left()
             }
-            .mapLeft { ResourceError.InternalError() }
-            .flatMap { it }
+
+            val projectUser = project.users.find { it.userId == userId }
+            if (projectUser == null) {
+                return@wrapServiceOperation ResourceError.NotFoundError(userId, "User").left()
+            }
+
+            project.users = project.users.minus(projectUser)
+
+            projectRepository.save(project)
+            Unit.right()
+        }
     }
 
     /**
@@ -398,38 +392,32 @@ class ProjectService(
         objectId: String,
         userId: String,
     ): Either<ResourceError, Unit> {
-        return Either.catch {
-                val projectOptional = projectRepository.findById(projectId)
-                if (projectOptional.isEmpty) {
-                    return@catch ResourceError.NotFoundError(projectId, "Project with projectId")
-                        .left()
-                }
-
-                val project = projectOptional.get()
-
-                if (project.ownerId != userId) {
-                    return@catch ResourceError.NotAllowedError(
-                            "Only project owners can remove members from projects"
-                        )
-                        .left()
-                }
-
-                val projectUser = project.users.find { it.userId == objectId }
-                if (projectUser == null) {
-                    return@catch ResourceError.NotFoundError(objectId, "User").left()
-                }
-
-                project.users = project.users.minus(projectUser)
-
-                projectRepository.save(project).let { Unit }.right()
+        return wrapServiceOperation {
+            val projectOptional = projectRepository.findById(projectId)
+            if (projectOptional.isEmpty) {
+                return@wrapServiceOperation ResourceError.NotFoundError(projectId, "Project with projectId")
+                    .left()
             }
-            .onLeft {
-                logger.error {
-                    "An unexpected error occurred: ${it.message}, and the stackTrace is: ${it.stackTraceToString()}"
-                }
+
+            val project = projectOptional.get()
+
+            if (project.ownerId != userId) {
+                return@wrapServiceOperation ResourceError.NotAllowedError(
+                        "Only project owners can remove members from projects"
+                    )
+                    .left()
             }
-            .mapLeft { ResourceError.InternalError() }
-            .flatMap { it }
+
+            val projectUser = project.users.find { it.userId == objectId }
+            if (projectUser == null) {
+                return@wrapServiceOperation ResourceError.NotFoundError(objectId, "User").left()
+            }
+
+            project.users = project.users.minus(projectUser)
+
+            projectRepository.save(project)
+            Unit.right()
+        }
     }
 
     /**
@@ -605,22 +593,40 @@ class ProjectService(
         return user != null && user.role != ProjectEntity.ProjectRole.VIEWER
     }
 
+    private fun <T> wrapServiceOperation(
+        operation: () -> Either<ResourceError, T>
+    ): Either<ResourceError, T> {
+        return Either.catch {
+                operation()
+            }
+            .onLeft {
+                logger.error {
+                    "An unexpected error occurred: ${it.message}, and the stackTrace is: ${it.stackTraceToString()}"
+                }
+            }
+            .mapLeft { ResourceError.InternalError() }
+            .flatMap { it }
+    }
+
     private fun duplicateProjectRecordings(
         recordingIds: List<String>,
         userId: String,
         targetProjectId: String,
     ): List<RecordingEntity> {
-        val recordings = recordingRepository.findAllById(recordingIds)
-        val recordingsFiltered =
-            recordings.filter { it.uploadStatus == RecordingEntity.UploadStatus.COMPLETED }
-
-        val duplicatedRecordings =
-            recordingsFiltered.map { recording ->
-                duplicateRecording(recording, userId, targetProjectId)
-            }
-
+        val recordings = recordingRepository.findAllById(recordingIds).toList()
+        val duplicatedRecordings = filterAndDuplicateRecordings(recordings, userId, targetProjectId)
         recordingRepository.saveAll(duplicatedRecordings)
         return duplicatedRecordings
+    }
+
+    private fun filterAndDuplicateRecordings(
+        recordings: List<RecordingEntity>,
+        userId: String,
+        targetProjectId: String,
+    ): List<RecordingEntity> {
+        return recordings
+            .filter { it.uploadStatus == RecordingEntity.UploadStatus.COMPLETED }
+            .map { recording -> duplicateRecording(recording, userId, targetProjectId) }
     }
 
     private fun duplicateRecording(
