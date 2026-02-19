@@ -41,6 +41,13 @@ class AuthenticationServiceSignUpTest : BaseServiceTest() {
         emailClient = emailClient
     )
 
+    private fun getValidFakerName(): String {
+        // Generate a valid name that matches the regex: ^[A-Za-z]+(?: [A-Za-z]+)*$
+        val firstName = faker.name.firstName().replace(Regex("[^A-Za-z ]"), "")
+        val lastName = faker.name.lastName().replace(Regex("[^A-Za-z ]"), "")
+        return "$firstName $lastName".trim()
+    }
+
     private fun setupSuccessfulRegistrationMocks(
         signUpRequest: SignUpRequest,
         encodedPassword: String = "encodedPassword123"
@@ -66,14 +73,14 @@ class AuthenticationServiceSignUpTest : BaseServiceTest() {
     fun `should return tokens when register`() {
         // Test 1: Basic registration with valid credentials
         val plainPassword = "SecurePassword123!"
-        val fakerName = faker.name.firstName()
-        val fakerEmail = faker.internet.email()
+        val validName = getValidFakerName()
+        val validEmail = "john.doe@example.com"
         val encodedPassword = "encodedPassword123"
 
         val signUpRequest = SignUpRequest(
-            emailAddress = fakerEmail,
+            emailAddress = validEmail,
             password = plainPassword,
-            name = fakerName,
+            name = validName,
         )
 
         setupSuccessfulRegistrationMocks(signUpRequest, encodedPassword)
@@ -110,7 +117,7 @@ class AuthenticationServiceSignUpTest : BaseServiceTest() {
         val normalizationRequest = SignUpRequest(
             emailAddress = originalEmail,
             password = "SecurePassword123!",
-            name = fakerName
+            name = getValidFakerName()
         )
 
         setupSuccessfulRegistrationMocks(normalizationRequest)
@@ -128,7 +135,7 @@ class AuthenticationServiceSignUpTest : BaseServiceTest() {
         val trimRequest = SignUpRequest(
             emailAddress = whitespacedEmail,
             password = "SecurePassword123!",
-            name = fakerName
+            name = getValidFakerName()
         )
 
         setupSuccessfulRegistrationMocks(trimRequest)
@@ -143,23 +150,23 @@ class AuthenticationServiceSignUpTest : BaseServiceTest() {
     @DisplayName("Should return error when registering with duplicate email")
     fun testRegisterDuplicateEmailError() {
         // Arrange
-        val fakerEmail = faker.internet.email()
+        val testEmail = "duplicate@example.com"
         val existingUser = UserEntity(
             userId = UUID.randomUUID().toString(),
-            name = faker.name.firstName(),
-            emailAddress = fakerEmail.lowercase().trim(),
+            name = getValidFakerName(),
+            emailAddress = testEmail.lowercase().trim(),
             password = "hashedPassword",
             pictureKey = null
         )
 
         val signUpRequest = SignUpRequest(
-            emailAddress = fakerEmail,
+            emailAddress = testEmail,
             password = "SecurePassword123!",
-            name = faker.name.firstName()
+            name = getValidFakerName()
         )
 
         // Mock: email already exists
-        every { userRepository.findByEmailAddress(fakerEmail.lowercase().trim()) } returns Optional.of(existingUser)
+        every { userRepository.findByEmailAddress(testEmail.lowercase().trim()) } returns Optional.of(existingUser)
 
         // Act
         val result = authenticationService.register(signUpRequest)
@@ -177,7 +184,7 @@ class AuthenticationServiceSignUpTest : BaseServiceTest() {
         val signUpRequest = SignUpRequest(
             emailAddress = "invalid-email-format",
             password = "SecurePassword123!",
-            name = faker.name.firstName()
+            name = getValidFakerName()
         )
 
         // Act
@@ -194,9 +201,9 @@ class AuthenticationServiceSignUpTest : BaseServiceTest() {
     fun testRegisterWeakPasswordError() {
         // Arrange
         val signUpRequest = SignUpRequest(
-            emailAddress = faker.internet.email(),
+            emailAddress = "weakpass@example.com",
             password = "weak",
-            name = faker.name.firstName()
+            name = getValidFakerName()
         )
 
         // Act
@@ -213,7 +220,7 @@ class AuthenticationServiceSignUpTest : BaseServiceTest() {
     fun testRegisterEmptyNameError() {
         // Arrange
         val signUpRequest = SignUpRequest(
-            emailAddress = faker.internet.email(),
+            emailAddress = "emptyname@example.com",
             password = "SecurePassword123!",
             name = ""
         )
@@ -236,7 +243,7 @@ class AuthenticationServiceSignUpTest : BaseServiceTest() {
         val baseEmail = "testcase@example.com"
         val existingUser = UserEntity(
             userId = UUID.randomUUID().toString(),
-            name = faker.name.firstName(),
+            name = getValidFakerName(),
             emailAddress = baseEmail,
             password = "hashedPassword",
             pictureKey = null
@@ -245,7 +252,7 @@ class AuthenticationServiceSignUpTest : BaseServiceTest() {
         val signUpRequest = SignUpRequest(
             emailAddress = "TESTCASE@EXAMPLE.COM",
             password = "DifferentPassword123!",
-            name = faker.name.firstName()
+            name = getValidFakerName()
         )
 
         // Mock: email already exists (case-insensitive)
