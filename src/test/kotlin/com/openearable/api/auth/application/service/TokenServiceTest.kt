@@ -13,8 +13,6 @@ import java.util.*
 @DisplayName("TokenService Unit Tests")
 class TokenServiceTest : BaseServiceTest() {
 
-    private val secret = "dGVzdFNlY3JldEtleUZvckpXVFRlc3RpbmdQdXJwb3NlcwoK"
-    private val algorithm = "HmacSHA256"
 
     private val tokenService = TokenService(
         secret = secret,
