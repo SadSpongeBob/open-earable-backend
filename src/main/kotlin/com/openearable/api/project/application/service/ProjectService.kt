@@ -351,32 +351,39 @@ class ProjectService(
      * @return Unit on success
      */
     fun leaveProject(projectId: String, userId: String): Either<ResourceError, Unit> {
-        return wrapServiceOperation {
-            val projectOptional = projectRepository.findById(projectId)
-            if (projectOptional.isEmpty) {
-                return@wrapServiceOperation ResourceError.NotFoundError(projectId, "Project with projectId")
-                    .left()
+        return Either.catch {
+                val projectOptional = projectRepository.findById(projectId)
+                if (projectOptional.isEmpty) {
+                    return@catch ResourceError.NotFoundError(projectId, "Project with projectId")
+                        .left()
+                }
+
+                val project = projectOptional.get()
+
+                if (project.ownerId == userId) {
+                    return@catch ResourceError.BadRequestError(
+                            "Project owner cannot leave the project"
+                        )
+                        .left()
+                }
+
+                val projectUser = project.users.find { it.userId == userId }
+                if (projectUser == null) {
+                    return@catch ResourceError.NotFoundError(userId, "User").left()
+                }
+
+                project.users = project.users.minus(projectUser)
+
+                projectRepository.save(project)
+                Unit.right()
             }
-
-            val project = projectOptional.get()
-
-            if (project.ownerId == userId) {
-                return@wrapServiceOperation ResourceError.BadRequestError(
-                        "Project owner cannot leave the project"
-                    )
-                    .left()
+            .onLeft {
+                logger.error {
+                    "An unexpected error occurred: ${it.message}, and the stackTrace is: ${it.stackTraceToString()}"
+                }
             }
-
-            val projectUser = project.users.find { it.userId == userId }
-            if (projectUser == null) {
-                return@wrapServiceOperation ResourceError.NotFoundError(userId, "User").left()
-            }
-
-            project.users = project.users.minus(projectUser)
-
-            projectRepository.save(project)
-            Unit.right()
-        }
+            .mapLeft { ResourceError.InternalError() }
+            .flatMap { it }
     }
 
     /**
@@ -392,32 +399,39 @@ class ProjectService(
         objectId: String,
         userId: String,
     ): Either<ResourceError, Unit> {
-        return wrapServiceOperation {
-            val projectOptional = projectRepository.findById(projectId)
-            if (projectOptional.isEmpty) {
-                return@wrapServiceOperation ResourceError.NotFoundError(projectId, "Project with projectId")
-                    .left()
+        return Either.catch {
+                val projectOptional = projectRepository.findById(projectId)
+                if (projectOptional.isEmpty) {
+                    return@catch ResourceError.NotFoundError(projectId, "Project with projectId")
+                        .left()
+                }
+
+                val project = projectOptional.get()
+
+                if (project.ownerId != userId) {
+                    return@catch ResourceError.NotAllowedError(
+                            "Only project owners can remove members from projects"
+                        )
+                        .left()
+                }
+
+                val projectUser = project.users.find { it.userId == objectId }
+                if (projectUser == null) {
+                    return@catch ResourceError.NotFoundError(objectId, "User").left()
+                }
+
+                project.users = project.users.minus(projectUser)
+
+                projectRepository.save(project)
+                Unit.right()
             }
-
-            val project = projectOptional.get()
-
-            if (project.ownerId != userId) {
-                return@wrapServiceOperation ResourceError.NotAllowedError(
-                        "Only project owners can remove members from projects"
-                    )
-                    .left()
+            .onLeft {
+                logger.error {
+                    "An unexpected error occurred: ${it.message}, and the stackTrace is: ${it.stackTraceToString()}"
+                }
             }
-
-            val projectUser = project.users.find { it.userId == objectId }
-            if (projectUser == null) {
-                return@wrapServiceOperation ResourceError.NotFoundError(objectId, "User").left()
-            }
-
-            project.users = project.users.minus(projectUser)
-
-            projectRepository.save(project)
-            Unit.right()
-        }
+            .mapLeft { ResourceError.InternalError() }
+            .flatMap { it }
     }
 
     /**
@@ -470,7 +484,8 @@ class ProjectService(
     }
 
     /**
-     * Moves recordings between projects or to unassigned. Requires write access to source/target projects.
+     * Moves recordings between projects or to unassigned. Requires write access to source/target
+     * projects.
      *
      * @param request Recording IDs and target project
      * @param userId Current user
@@ -591,21 +606,6 @@ class ProjectService(
     private fun ProjectEntity.hasWriteAccess(userId: String): Boolean {
         val user = this.users.find { it.userId == userId }
         return user != null && user.role != ProjectEntity.ProjectRole.VIEWER
-    }
-
-    private fun <T> wrapServiceOperation(
-        operation: () -> Either<ResourceError, T>
-    ): Either<ResourceError, T> {
-        return Either.catch {
-                operation()
-            }
-            .onLeft {
-                logger.error {
-                    "An unexpected error occurred: ${it.message}, and the stackTrace is: ${it.stackTraceToString()}"
-                }
-            }
-            .mapLeft { ResourceError.InternalError() }
-            .flatMap { it }
     }
 
     private fun duplicateProjectRecordings(
