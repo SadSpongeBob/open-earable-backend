@@ -66,6 +66,7 @@ class AuthenticationServiceSignUpTest : BaseServiceTest() {
         every { refreshTokenRepository.save(any()) } returns mockk()
 
         return createdUser
+
     }
 
     @Test
