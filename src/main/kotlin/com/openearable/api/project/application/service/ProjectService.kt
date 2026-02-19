@@ -374,7 +374,8 @@ class ProjectService(
 
                 project.users = project.users.minus(projectUser)
 
-                projectRepository.save(project).let { Unit }.right()
+                projectRepository.save(project)
+                Unit.right()
             }
             .onLeft {
                 logger.error {
@@ -421,7 +422,8 @@ class ProjectService(
 
                 project.users = project.users.minus(projectUser)
 
-                projectRepository.save(project).let { Unit }.right()
+                projectRepository.save(project)
+                Unit.right()
             }
             .onLeft {
                 logger.error {
@@ -482,7 +484,8 @@ class ProjectService(
     }
 
     /**
-     * Moves recordings between projects or to unassigned. Requires write access to source/target projects.
+     * Moves recordings between projects or to unassigned. Requires write access to source/target
+     * projects.
      *
      * @param request Recording IDs and target project
      * @param userId Current user
@@ -610,17 +613,20 @@ class ProjectService(
         userId: String,
         targetProjectId: String,
     ): List<RecordingEntity> {
-        val recordings = recordingRepository.findAllById(recordingIds)
-        val recordingsFiltered =
-            recordings.filter { it.uploadStatus == RecordingEntity.UploadStatus.COMPLETED }
-
-        val duplicatedRecordings =
-            recordingsFiltered.map { recording ->
-                duplicateRecording(recording, userId, targetProjectId)
-            }
-
+        val recordings = recordingRepository.findAllById(recordingIds).toList()
+        val duplicatedRecordings = filterAndDuplicateRecordings(recordings, userId, targetProjectId)
         recordingRepository.saveAll(duplicatedRecordings)
         return duplicatedRecordings
+    }
+
+    private fun filterAndDuplicateRecordings(
+        recordings: List<RecordingEntity>,
+        userId: String,
+        targetProjectId: String,
+    ): List<RecordingEntity> {
+        return recordings
+            .filter { it.uploadStatus == RecordingEntity.UploadStatus.COMPLETED }
+            .map { recording -> duplicateRecording(recording, userId, targetProjectId) }
     }
 
     private fun duplicateRecording(
