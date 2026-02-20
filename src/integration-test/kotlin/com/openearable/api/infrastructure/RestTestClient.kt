@@ -21,18 +21,18 @@ import org.springframework.http.ResponseEntity
  * @see AbstractIntegrationTest
  * @author SadSpongeBob
  */
-open class RestTestClient : AbstractIntegrationTest() {
+abstract class RestTestClient : AbstractIntegrationTest() {
     protected val faker = faker {}
 
     @Autowired private lateinit var tokenService: TokenService
 
-    @Autowired protected lateinit var restTemplate: TestRestTemplate
+    @Autowired lateinit var restTemplate: TestRestTemplate
 
     @Value("\${auth.jwt.accessTokenExpiration}") private lateinit var accessTokenExpiration: String
 
     private val tokenCache = mutableMapOf<String, String>()
 
-    protected inline fun <reified U> get(
+    final inline fun <reified U> get(
         url: String,
         userId: String? = "usr_1234",
     ): ResponseEntity<U> =
@@ -43,7 +43,7 @@ open class RestTestClient : AbstractIntegrationTest() {
             U::class.java,
         )
 
-    protected inline fun <reified U> post(
+    final inline fun <reified U> post(
         url: String,
         body: Any?,
         userId: String? = "usr_1234",
@@ -55,7 +55,7 @@ open class RestTestClient : AbstractIntegrationTest() {
             U::class.java,
         )
 
-    protected inline fun <reified U> put(
+    final inline fun <reified U> put(
         url: String,
         body: Any?,
         userId: String? = "usr_1234",
@@ -67,7 +67,7 @@ open class RestTestClient : AbstractIntegrationTest() {
             U::class.java,
         )
 
-    protected inline fun <reified U> delete(
+    final inline fun <reified U> delete(
         url: String,
         userId: String? = "usr_1234",
     ): ResponseEntity<U> =

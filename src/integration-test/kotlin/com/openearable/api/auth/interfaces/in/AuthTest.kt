@@ -6,7 +6,6 @@ import com.openearable.api.auth.model.entity.RefreshTokenEntity
 import com.openearable.api.auth.model.http.SignUpRequest
 import com.openearable.api.common.model.util.IdGenerator
 import com.openearable.api.factories.AuthFactory
-import com.openearable.api.infrastructure.IntegrationTest
 import com.openearable.api.infrastructure.RestTestClient
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
@@ -26,20 +25,18 @@ import org.springframework.beans.factory.annotation.Value
 import org.springframework.http.HttpStatus
 
 @TestClassOrder(ClassOrderer.OrderAnnotation::class)
-@DisplayName("Auth Integration Tester")
-@IntegrationTest
+@DisplayName("Auth Module Tester")
 class AuthTest(
     @Value("\${auth.jwt.refreshTokenExpiration}") private val refreshTokenExpiration: Long
 ) : RestTestClient() {
     @Autowired private lateinit var tokenService: TokenService
+    @Autowired private lateinit var refreshTokenRepository: RefreshTokenRepository
 
     @Nested
     @TestMethodOrder(MethodOrderer.OrderAnnotation::class)
     @Order(1)
     @DisplayName("Repository Test")
     inner class RepositoryTest {
-        @Autowired private lateinit var refreshTokenRepository: RefreshTokenRepository
-
         private fun generateToken(
             userId: String,
             tokenExpiration: Date = Date(System.currentTimeMillis() + refreshTokenExpiration),
