@@ -44,6 +44,8 @@ class ProjectServiceDeleteTest : BaseServiceTest() {
         )
 
         every { projectRepository.findById(projectId) } returns Optional.of(project)
+        every { recordingRepository.findAllById(any()) } returns emptyList()
+        every { recordingRepository.deleteAll(emptyList()) } returns Unit
         every { projectRepository.delete(any()) } returns Unit
 
         // Act

@@ -104,6 +104,7 @@ class ProjectServiceGetTest : BaseServiceTest() {
         )
 
         every { projectRepository.findById(projectId) } returns Optional.of(project)
+        every { recordingRepository.findAllById(any()) } returns emptyList()
 
         // Act
         val result = projectService.getProject(projectId)

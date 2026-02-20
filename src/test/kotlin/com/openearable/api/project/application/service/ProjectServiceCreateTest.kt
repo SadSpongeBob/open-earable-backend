@@ -134,16 +134,14 @@ class ProjectServiceCreateTest : BaseServiceTest() {
     @Test
     @DisplayName("Should successfully create project with auto-generated ID")
     fun testCreateProjectGeneratesUniqueId() {
-        // Arrange
         val userId = "user-" + UUID.randomUUID().toString()
         val createRequest1 = CreateProjectRequest(name = faker.name.lastName())
         val createRequest2 = CreateProjectRequest(name = faker.name.lastName())
 
         setupSuccessfulProjectCreationMocks(createRequest1, userId, UUID.randomUUID().toString())
-        setupSuccessfulProjectCreationMocks(createRequest2, userId, UUID.randomUUID().toString())
-
-        // Act
         val result1 = projectService.createProject(createRequest1, userId)
+
+        setupSuccessfulProjectCreationMocks(createRequest2, userId, UUID.randomUUID().toString())
         val result2 = projectService.createProject(createRequest2, userId)
 
         // Assert
