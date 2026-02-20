@@ -34,7 +34,7 @@ open class RestTestClient : AbstractIntegrationTest() {
 
     protected inline fun <reified U> get(
         url: String,
-        userId: String = "usr_1234",
+        userId: String? = "usr_1234",
     ): ResponseEntity<U> =
         restTemplate.exchange(
             "/api/$url",
@@ -46,7 +46,7 @@ open class RestTestClient : AbstractIntegrationTest() {
     protected inline fun <reified U> post(
         url: String,
         body: Any?,
-        userId: String = "usr_1234",
+        userId: String? = "usr_1234",
     ): ResponseEntity<U> =
         restTemplate.exchange(
             "/api/$url",
@@ -58,7 +58,7 @@ open class RestTestClient : AbstractIntegrationTest() {
     protected inline fun <reified U> put(
         url: String,
         body: Any?,
-        userId: String = "usr_1234",
+        userId: String? = "usr_1234",
     ): ResponseEntity<U> =
         restTemplate.exchange(
             "/api/$url",
@@ -69,7 +69,7 @@ open class RestTestClient : AbstractIntegrationTest() {
 
     protected inline fun <reified U> delete(
         url: String,
-        userId: String = "usr_1234",
+        userId: String? = "usr_1234",
     ): ResponseEntity<U> =
         restTemplate.exchange(
             "/api/$url",
@@ -84,9 +84,18 @@ open class RestTestClient : AbstractIntegrationTest() {
      * If there isn't any available token for that [userId] already, it generates a new one and
      * passes that one in.
      *
+     * If [userId] is `null` it doesn't add the authorization header at all.
+     *
      * @author SadSpongeBob
      */
-    fun setHeaders(userId: String): HttpHeaders {
+    fun setHeaders(userId: String?): HttpHeaders {
+        val headers = HttpHeaders()
+        headers.set("Content-Type", "application/json")
+
+        if (userId == null) {
+            return headers
+        }
+
         val token =
             tokenCache.getOrPut(userId) {
                 tokenService.generateToken(
@@ -95,8 +104,6 @@ open class RestTestClient : AbstractIntegrationTest() {
                 )
             }
 
-        val headers = HttpHeaders()
-        headers.set("Content-Type", "application/json")
         headers.set("Authorization", "Bearer $token")
         return headers
     }
