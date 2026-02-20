@@ -61,7 +61,7 @@ class AuthenticationService(
                         ResourceError.BadRequestError(it).left()
                     } ?: ResourceError.BadRequestError().left()
                 }
-                val email = signUpRequest.emailAddress
+                val email = signUpRequest.emailAddress.trim().lowercase()
                 val userOptional = userRepository.findByEmailAddress(email)
 
                 return when (userOptional.isPresent) {
