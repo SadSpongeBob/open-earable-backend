@@ -1,6 +1,7 @@
 package com.openearable.api.project.application.service
 
 import com.openearable.api.common.BaseServiceTest
+import com.openearable.api.common.model.util.IdGenerator
 import com.openearable.api.project.interfaces.out.ProjectRepository
 import com.openearable.api.project.model.entity.ProjectEntity
 import com.openearable.api.project.model.http.CreateProjectRequest
@@ -13,7 +14,6 @@ import io.mockk.every
 import io.mockk.mockk
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
-import java.util.UUID
 
 @DisplayName("ProjectService - Create Tests")
 class ProjectServiceCreateTest : BaseServiceTest() {
@@ -32,7 +32,7 @@ class ProjectServiceCreateTest : BaseServiceTest() {
     private fun setupSuccessfulProjectCreationMocks(
         request: CreateProjectRequest,
         userId: String,
-        projectId: String = UUID.randomUUID().toString()
+        projectId: String = IdGenerator.generateId("prj")
     ): ProjectEntity {
         val createdProject = ProjectEntity(
             projectId = projectId,
@@ -52,7 +52,7 @@ class ProjectServiceCreateTest : BaseServiceTest() {
     @DisplayName("Should successfully create a new project")
     fun testCreateProjectSuccess() {
         // Arrange
-        val userId = "user-" + UUID.randomUUID().toString()
+        val userId = IdGenerator.generateId("usr")
         val createRequest = CreateProjectRequest(name = "New Test Project")
         setupSuccessfulProjectCreationMocks(createRequest, userId)
 
@@ -74,10 +74,10 @@ class ProjectServiceCreateTest : BaseServiceTest() {
         // Arrange
         val projectName = "Duplicate Project"
         val createRequest = CreateProjectRequest(name = projectName)
-        val userId = "user-" + UUID.randomUUID().toString()
+        val userId = IdGenerator.generateId("usr")
 
         val existingProject = ProjectEntity(
-            projectId = UUID.randomUUID().toString(),
+            projectId = IdGenerator.generateId("prj"),
             projectName = projectName,
             ownerId = userId,
             recordingIds = emptyList(),
@@ -99,8 +99,8 @@ class ProjectServiceCreateTest : BaseServiceTest() {
         // Arrange
         val projectName = "Shared Project Name"
         val createRequest = CreateProjectRequest(name = projectName)
-        val userId1 = "user-" + UUID.randomUUID().toString()
-        val userId2 = "user-" + UUID.randomUUID().toString()
+        val userId1 = IdGenerator.generateId("usr")
+        val userId2 = IdGenerator.generateId("usr")
 
         setupSuccessfulProjectCreationMocks(createRequest, userId1)
         setupSuccessfulProjectCreationMocks(createRequest, userId2)
@@ -119,7 +119,7 @@ class ProjectServiceCreateTest : BaseServiceTest() {
     fun testCreateProjectBlankNameError() {
         // Arrange
         val createRequest = CreateProjectRequest(name = "")
-        val userId = "user-" + UUID.randomUUID().toString()
+        val userId = IdGenerator.generateId("usr")
 
         every { projectRepository.findAllByUserId(userId) } returns emptyList()
         every { projectRepository.save(any()) } throws IllegalArgumentException("Project name cannot be blank")
@@ -134,14 +134,14 @@ class ProjectServiceCreateTest : BaseServiceTest() {
     @Test
     @DisplayName("Should successfully create project with auto-generated ID")
     fun testCreateProjectGeneratesUniqueId() {
-        val userId = "user-" + UUID.randomUUID().toString()
+        val userId = IdGenerator.generateId("usr")
         val createRequest1 = CreateProjectRequest(name = faker.name.lastName())
         val createRequest2 = CreateProjectRequest(name = faker.name.lastName())
 
-        setupSuccessfulProjectCreationMocks(createRequest1, userId, UUID.randomUUID().toString())
+        setupSuccessfulProjectCreationMocks(createRequest1, userId, IdGenerator.generateId("prj"))
         val result1 = projectService.createProject(createRequest1, userId)
 
-        setupSuccessfulProjectCreationMocks(createRequest2, userId, UUID.randomUUID().toString())
+        setupSuccessfulProjectCreationMocks(createRequest2, userId, IdGenerator.generateId("prj"))
         val result2 = projectService.createProject(createRequest2, userId)
 
         // Assert
@@ -154,7 +154,7 @@ class ProjectServiceCreateTest : BaseServiceTest() {
     @DisplayName("Should set owner to requesting user on project creation")
     fun testCreateProjectSetsCorrectOwner() {
         // Arrange
-        val userId = "specific-user-" + UUID.randomUUID().toString()
+        val userId = IdGenerator.generateId("usr")
         val createRequest = CreateProjectRequest(name = faker.name.lastName())
         setupSuccessfulProjectCreationMocks(createRequest, userId)
 
@@ -170,7 +170,7 @@ class ProjectServiceCreateTest : BaseServiceTest() {
     @DisplayName("Should handle special characters in project name")
     fun testCreateProjectWithSpecialCharacterName() {
         // Arrange
-        val userId = "user-" + UUID.randomUUID().toString()
+        val userId = IdGenerator.generateId("usr")
         val specialName = "Project!@#$%^&*()"
         val createRequest = CreateProjectRequest(name = specialName)
         setupSuccessfulProjectCreationMocks(createRequest, userId)
@@ -187,7 +187,7 @@ class ProjectServiceCreateTest : BaseServiceTest() {
     @DisplayName("Should handle very long project names")
     fun testCreateProjectWithLongName() {
         // Arrange
-        val userId = "user-" + UUID.randomUUID().toString()
+        val userId = IdGenerator.generateId("usr")
         val longName = "A".repeat(100) + " Project"
         val createRequest = CreateProjectRequest(name = longName)
         setupSuccessfulProjectCreationMocks(createRequest, userId)
@@ -204,7 +204,7 @@ class ProjectServiceCreateTest : BaseServiceTest() {
     @DisplayName("Should initialize project with owner in users list")
     fun testCreateProjectInitializesOwnerInUsersList() {
         // Arrange
-        val userId = "user-" + UUID.randomUUID().toString()
+        val userId = IdGenerator.generateId("usr")
         val createRequest = CreateProjectRequest(name = faker.name.firstName())
         setupSuccessfulProjectCreationMocks(createRequest, userId)
 

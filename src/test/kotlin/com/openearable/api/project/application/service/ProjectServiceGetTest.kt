@@ -1,6 +1,7 @@
 package com.openearable.api.project.application.service
 
 import com.openearable.api.common.BaseServiceTest
+import com.openearable.api.common.model.util.IdGenerator
 import com.openearable.api.project.interfaces.out.ProjectRepository
 import com.openearable.api.project.model.entity.ProjectEntity
 import com.openearable.api.recording.interfaces.out.RecordingRepository
@@ -14,7 +15,6 @@ import io.mockk.verify
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import java.util.Optional
-import java.util.UUID
 
 @DisplayName("ProjectService - Get Tests")
 class ProjectServiceGetTest : BaseServiceTest() {
@@ -34,23 +34,23 @@ class ProjectServiceGetTest : BaseServiceTest() {
     @DisplayName("Should successfully retrieve all projects for a user")
     fun testGetAllProjectsSuccess() {
         // Arrange
-        val userId = "user-" + UUID.randomUUID().toString()
+        val userId = IdGenerator.generateId("usr")
         val project1 = ProjectEntity(
-            projectId = UUID.randomUUID().toString(),
+            projectId = IdGenerator.generateId("prj"),
             projectName = "Project 1",
             ownerId = userId,
             recordingIds = emptyList(),
             users = listOf(ProjectEntity.ProjectUser(userId = userId, role = ProjectEntity.ProjectRole.OWNER))
         )
         val project2 = ProjectEntity(
-            projectId = UUID.randomUUID().toString(),
+            projectId = IdGenerator.generateId("prj"),
             projectName = "Project 2",
             ownerId = userId,
             recordingIds = emptyList(),
             users = listOf(ProjectEntity.ProjectUser(userId = userId, role = ProjectEntity.ProjectRole.OWNER))
         )
         val project3 = ProjectEntity(
-            projectId = UUID.randomUUID().toString(),
+            projectId = IdGenerator.generateId("prj"),
             projectName = "Project 3",
             ownerId = userId,
             recordingIds = emptyList(),
@@ -76,7 +76,7 @@ class ProjectServiceGetTest : BaseServiceTest() {
     @DisplayName("Should return empty list when user has no projects")
     fun testGetAllProjectsEmptyList() {
         // Arrange
-        val userId = "user-" + UUID.randomUUID().toString()
+        val userId = IdGenerator.generateId("usr")
         every { projectRepository.findAllByUserId(userId) } returns emptyList()
 
         // Act
@@ -93,8 +93,8 @@ class ProjectServiceGetTest : BaseServiceTest() {
     @DisplayName("Should successfully retrieve a specific project by ID")
     fun testGetProjectByIdSuccess() {
         // Arrange
-        val userId = "user-" + UUID.randomUUID().toString()
-        val projectId = UUID.randomUUID().toString()
+        val userId = IdGenerator.generateId("usr")
+        val projectId = IdGenerator.generateId("prj")
         val project = ProjectEntity(
             projectId = projectId,
             projectName = "Retrieve Test Project",
@@ -122,7 +122,7 @@ class ProjectServiceGetTest : BaseServiceTest() {
     @DisplayName("Should return error when retrieving non-existent project")
     fun testGetProjectNotFoundError() {
         // Arrange
-        val nonExistentProjectId = "non-existent-project-" + UUID.randomUUID().toString()
+        val nonExistentProjectId = IdGenerator.generateId("prj")
         every { projectRepository.findById(nonExistentProjectId) } returns Optional.empty()
 
         // Act

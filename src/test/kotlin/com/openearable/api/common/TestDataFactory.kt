@@ -1,6 +1,7 @@
 package com.openearable.api.common
 
 import com.openearable.api.auth.model.entity.RefreshTokenEntity
+import com.openearable.api.common.model.util.IdGenerator
 import com.openearable.api.project.model.entity.ProjectEntity
 import com.openearable.api.recording.model.entity.RecordingEntity
 import com.openearable.api.user.model.entity.UserEntity
@@ -24,7 +25,7 @@ object TestDataFactory {
     // ==================== User Entity ====================
 
     fun createUser(
-        userId: String = faker.random.randomString(24),
+        userId: String = IdGenerator.generateId("usr"),
         emailAddress: String = faker.internet.safeEmail(),
         password: String = "TestPassword123!",
         name: String = faker.name.name(),
@@ -42,8 +43,8 @@ object TestDataFactory {
     // ==================== Project Entity ====================
 
     fun createProject(
-        projectId: String = faker.random.randomString(24),
-        ownerId: String = faker.random.randomString(24),
+        projectId: String = IdGenerator.generateId("prj"),
+        ownerId: String = IdGenerator.generateId("usr"),
         projectName: String = faker.company.industry(),
         recordingIds: List<String> = emptyList(),
         users: List<ProjectEntity.ProjectUser> = listOf(
@@ -65,9 +66,9 @@ object TestDataFactory {
     // ==================== Recording Entity ====================
 
     fun createRecording(
-        recordingId: String = faker.random.randomString(24),
-        projectId: String? = faker.random.randomString(24),
-        userId: String = faker.random.randomString(24),
+        recordingId: String = IdGenerator.generateId("rec"),
+        projectId: String? = IdGenerator.generateId("prj"),
+        userId: String = IdGenerator.generateId("usr"),
         name: String = faker.file.extension(),
         thumbnailKey: String? = null,
         video: RecordingEntity.File = createFile(),
@@ -99,7 +100,7 @@ object TestDataFactory {
     @Suppress("unused")
     fun createRefreshToken(
         token: String = faker.random.randomString(64),
-        userId: String = faker.random.randomString(24),
+        userId: String = IdGenerator.generateId("usr"),
         expiration: Long = 604800L, // 7 days in seconds
     ): RefreshTokenEntity {
         return RefreshTokenEntity(
@@ -118,7 +119,7 @@ object TestDataFactory {
 
     @Suppress("unused")
     fun createProjects(count: Int, ownerId: String? = null): List<ProjectEntity> {
-        return (1..count).map { createProject(ownerId = ownerId ?: faker.random.randomString(24)) }
+        return (1..count).map { createProject(ownerId = ownerId ?: IdGenerator.generateId("usr")) }
     }
 
     @Suppress("unused")
@@ -126,7 +127,7 @@ object TestDataFactory {
         return (1..count).map {
             createRecording(
                 projectId = projectId,
-                userId = userId ?: faker.random.randomString(24)
+                userId = userId ?: IdGenerator.generateId("usr")
             )
         }
     }

@@ -4,6 +4,7 @@ import com.openearable.api.auth.interfaces.out.EmailClient
 import com.openearable.api.auth.interfaces.out.RefreshTokenRepository
 import com.openearable.api.auth.model.http.SignUpRequest
 import com.openearable.api.common.BaseServiceTest
+import com.openearable.api.common.model.util.IdGenerator
 import com.openearable.api.user.interfaces.out.UserRepository
 import com.openearable.api.user.model.entity.UserEntity
 import io.kotest.matchers.shouldBe
@@ -16,7 +17,6 @@ import org.junit.jupiter.api.Test
 import org.springframework.security.authentication.AuthenticationManager
 import org.springframework.security.crypto.password.PasswordEncoder
 import java.util.Optional
-import java.util.UUID
 
 
 @DisplayName("AuthenticationService - Register (SignUp) Tests")
@@ -153,7 +153,7 @@ class AuthenticationServiceSignUpTest : BaseServiceTest() {
         // Arrange
         val testEmail = "duplicate@example.com"
         val existingUser = UserEntity(
-            userId = UUID.randomUUID().toString(),
+            userId = IdGenerator.generateId("usr"),
             name = getValidFakerName(),
             emailAddress = testEmail.lowercase().trim(),
             password = "hashedPassword",
@@ -243,7 +243,7 @@ class AuthenticationServiceSignUpTest : BaseServiceTest() {
         // Arrange
         val baseEmail = "testcase@example.com"
         val existingUser = UserEntity(
-            userId = UUID.randomUUID().toString(),
+            userId = IdGenerator.generateId("usr"),
             name = getValidFakerName(),
             emailAddress = baseEmail,
             password = "hashedPassword",

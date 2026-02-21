@@ -1,6 +1,7 @@
 package com.openearable.api.project.application.service
 
 import com.openearable.api.common.BaseServiceTest
+import com.openearable.api.common.model.util.IdGenerator
 import com.openearable.api.project.interfaces.out.ProjectRepository
 import com.openearable.api.project.model.entity.ProjectEntity
 import com.openearable.api.project.model.http.UpdateProjectRequest
@@ -14,7 +15,6 @@ import io.mockk.verify
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import java.util.Optional
-import java.util.UUID
 
 @DisplayName("ProjectService - Update Tests")
 class ProjectServiceUpdateTest : BaseServiceTest() {
@@ -34,8 +34,8 @@ class ProjectServiceUpdateTest : BaseServiceTest() {
     @DisplayName("Should successfully update project name")
     fun testUpdateProjectSuccess() {
         // Arrange
-        val userId = "user-" + UUID.randomUUID().toString()
-        val projectId = UUID.randomUUID().toString()
+        val userId = IdGenerator.generateId("usr")
+        val projectId = IdGenerator.generateId("prj")
         val originalProject = ProjectEntity(
             projectId = projectId,
             projectName = "Original Name",
@@ -70,8 +70,8 @@ class ProjectServiceUpdateTest : BaseServiceTest() {
     @DisplayName("Should return error when updating non-existent project")
     fun testUpdateProjectNotFoundError() {
         // Arrange
-        val userId = "user-" + UUID.randomUUID().toString()
-        val nonExistentProjectId = "non-existent-project-" + UUID.randomUUID().toString()
+        val userId = IdGenerator.generateId("usr")
+        val nonExistentProjectId = IdGenerator.generateId("prj")
         val updateRequest = UpdateProjectRequest(name = "New Name")
 
         every { projectRepository.findById(nonExistentProjectId) } returns Optional.empty()
@@ -88,9 +88,9 @@ class ProjectServiceUpdateTest : BaseServiceTest() {
     @DisplayName("Should return error when non-owner tries to update project")
     fun testUpdateProjectUnauthorizedError() {
         // Arrange
-        val ownerId = "owner-" + UUID.randomUUID().toString()
-        val hackerId = "hacker-" + UUID.randomUUID().toString()
-        val projectId = UUID.randomUUID().toString()
+        val ownerId = IdGenerator.generateId("usr")
+        val hackerId = IdGenerator.generateId("usr")
+        val projectId = IdGenerator.generateId("prj")
 
         val project = ProjectEntity(
             projectId = projectId,
@@ -116,8 +116,8 @@ class ProjectServiceUpdateTest : BaseServiceTest() {
     @DisplayName("Should successfully update project to new name")
     fun testUpdateProjectChangesName() {
         // Arrange
-        val userId = "user-" + UUID.randomUUID().toString()
-        val projectId = UUID.randomUUID().toString()
+        val userId = IdGenerator.generateId("usr")
+        val projectId = IdGenerator.generateId("prj")
         val oldName = faker.name.firstName()
         val newName = faker.name.lastName()
 
