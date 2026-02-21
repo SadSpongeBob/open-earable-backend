@@ -6,7 +6,10 @@ import com.openearable.api.auth.model.entity.RefreshTokenEntity
 import com.openearable.api.auth.model.http.SignUpRequest
 import com.openearable.api.common.model.util.IdGenerator
 import com.openearable.api.factories.AuthFactory
+import com.openearable.api.factories.UserFactory
 import com.openearable.api.infrastructure.RestTestClient
+import com.openearable.api.user.interfaces.out.UserRepository
+import com.openearable.api.user.model.entity.UserEntity
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.string.shouldNotHaveLength
@@ -31,19 +34,21 @@ class AuthTest(
 ) : RestTestClient() {
     @Autowired private lateinit var tokenService: TokenService
     @Autowired private lateinit var refreshTokenRepository: RefreshTokenRepository
+    @Autowired private lateinit var userRepository: UserRepository
+    @Autowired private lateinit var userFactory: UserFactory
+
+    private fun generateToken(
+        userId: String,
+        tokenExpiration: Date = Date(System.currentTimeMillis() + refreshTokenExpiration),
+    ): String {
+        return tokenService.generateToken(userId, tokenExpiration)
+    }
 
     @Nested
     @TestMethodOrder(MethodOrderer.OrderAnnotation::class)
     @Order(1)
     @DisplayName("Repository Test")
     inner class RepositoryTest {
-        private fun generateToken(
-            userId: String,
-            tokenExpiration: Date = Date(System.currentTimeMillis() + refreshTokenExpiration),
-        ): String {
-            return tokenService.generateToken(userId, tokenExpiration)
-        }
-
         @Test
         @Order(1)
         @DisplayName("Refresh Token Save + Load Trip Test")
@@ -107,7 +112,7 @@ class AuthTest(
     @Order(2)
     @DisplayName("Controller Test")
     inner class ControllerTest {
-        private fun JSONObject.validateTokens() {
+        private fun JSONObject.validateTokens(): JSONObject {
             val access = this.getString("accessToken")
             val refresh = this.getString("refreshToken")
             access shouldNotHaveLength 0
@@ -115,6 +120,22 @@ class AuthTest(
             access shouldNotBe refresh
             access.count { it == '.' } shouldBe 2
             refresh.count { it == '.' } shouldBe 2
+            return this
+        }
+
+        private fun registerUser(
+            userId: String = IdGenerator.generateId("usr"),
+            emailAddress: String = "test.${UUID.randomUUID()}@example.com",
+            password: String = "StrongPassword123!",
+        ): UserEntity {
+
+            return userRepository.save(
+                userFactory.createUserEntity(
+                    userId = userId,
+                    emailAddress = emailAddress,
+                    password = password,
+                )
+            )
         }
 
         @Test
@@ -163,6 +184,130 @@ class AuthTest(
             val invalidPasswordResponse =
                 post<String>("/auth/register", invalidPasswordRequest, null)
             invalidPasswordResponse.statusCode shouldBe HttpStatus.BAD_REQUEST
+        }
+
+        @Test
+        @Order(3)
+        @DisplayName("Register Conflict Error Test")
+        fun `should return 409 when register`() {
+            val emailAddress = "test.${UUID.randomUUID()}@example.com"
+            registerUser(emailAddress = emailAddress)
+
+            val request = AuthFactory.createSignupRequest(emailAddress = emailAddress)
+            val response = post<String>("/auth/register", request, null)
+
+            response.statusCode shouldBe HttpStatus.CONFLICT
+        }
+
+        @Test
+        @Order(4)
+        @DisplayName("Authenticate Successful Test")
+        fun `should return 200 when authenticate`() {
+            val email = "test.${UUID.randomUUID()}@example.com"
+            val password = "StrongPassword123!"
+            registerUser(emailAddress = email, password = password)
+
+            val request =
+                AuthFactory.createAuthenticationRequest(emailAddress = email, password = password)
+
+            val response = post<String>("/auth/authentication", request, null)
+            response.statusCode shouldBe HttpStatus.OK
+            JSONObject(response.body).getJSONObject("data").validateTokens()
+        }
+
+        @Test
+        @Order(5)
+        @DisplayName("Authenticate Bad Request Error Test")
+        fun `should return 400 when authenticate`() {
+            val email = ""
+            val password = ""
+
+            val blankEmailRequest = AuthFactory.createAuthenticationRequest(emailAddress = email)
+            val blankEmailResponse = post<String>("/auth/authentication", blankEmailRequest, null)
+            blankEmailResponse.statusCode shouldBe HttpStatus.BAD_REQUEST
+
+            val blankPasswordRequest = AuthFactory.createAuthenticationRequest(password = password)
+            val blankPasswordResponse =
+                post<String>("/auth/authentication", blankPasswordRequest, null)
+            blankPasswordResponse.statusCode shouldBe HttpStatus.BAD_REQUEST
+        }
+
+        @Test
+        @Order(6)
+        @DisplayName("Authenticate Unauthorized Error Test")
+        fun `should return 401 when authenticate`() {
+            val email = "test.${UUID.randomUUID()}@example.com"
+            registerUser(emailAddress = email)
+            val password = "invalidPassword"
+
+            val invalidPasswordRequest =
+                AuthFactory.createAuthenticationRequest(emailAddress = email, password = password)
+            val invalidPasswordResponse =
+                post<String>("/auth/authentication", invalidPasswordRequest, null)
+            invalidPasswordResponse.statusCode shouldBe HttpStatus.UNAUTHORIZED
+
+            val invalidEmail = "invalidEmail@example.com"
+            val invalidEmailRequest =
+                AuthFactory.createAuthenticationRequest(emailAddress = invalidEmail)
+            val invalidEmailResponse =
+                post<String>("/auth/authentication", invalidEmailRequest, null)
+            invalidEmailResponse.statusCode shouldBe HttpStatus.UNAUTHORIZED
+        }
+
+        @Test
+        @Order(7)
+        @DisplayName("Refresh Token Successful Test")
+        fun `should return 200 when refresh token`() {
+            val userId = IdGenerator.generateId("usr")
+            registerUser(userId = userId)
+
+            val token = generateToken(userId = userId)
+            val tokenEntity =
+                refreshTokenRepository.save(
+                    RefreshTokenEntity(
+                        token = token,
+                        userId = userId,
+                        expiration = refreshTokenExpiration,
+                    )
+                )
+
+            val request = AuthFactory.createRefreshTokenRequest(token = token)
+            val response = post<String>("/auth/refresh", request, null)
+
+            response.statusCode shouldBe HttpStatus.OK
+            JSONObject(response.body)
+                .getJSONObject("data")
+                .validateTokens()
+                .getString("refreshToken") shouldNotBe tokenEntity.token
+        }
+
+        @Test
+        @Order(8)
+        @DisplayName("Refresh Token Bad Request Error Test")
+        fun `should return 400 when refresh token`() {
+            val invalidToken = ""
+
+            val request = AuthFactory.createRefreshTokenRequest(token = invalidToken)
+            val response = post<String>("/auth/refresh", request, null)
+
+            response.statusCode shouldBe HttpStatus.BAD_REQUEST
+        }
+
+        @Test
+        @Order(9)
+        @DisplayName("Refresh Token Expired Error Test")
+        fun `should return 401 when refresh token`() {
+            val userId = IdGenerator.generateId("usr")
+            val token =
+                generateToken(
+                    userId = userId,
+                    tokenExpiration =
+                        Date(System.currentTimeMillis().minus(faker.random.nextLong())),
+                )
+
+            val request = AuthFactory.createRefreshTokenRequest(token = token)
+            val response = post<String>("/auth/refresh", request, null)
+            response.statusCode shouldBe HttpStatus.UNAUTHORIZED
         }
     }
 }
