@@ -10,6 +10,17 @@ import org.springframework.stereotype.Service
 
 @Service
 class AuthUserDetailsService(private val userRepository: UserRepository) : UserDetailsService {
+    /**
+     * Loads user by [emailAddress] fetching from the [UserRepository].
+     *
+     * Builds a [UserDetails] token using springs [User.builder]. This is an adaptation of spring's
+     * native loader.
+     *
+     * @see UserDetails
+     * @see UserDetailsService
+     * @see User.builder
+     * @author SadSpongeBob
+     */
     @Throws(UsernameNotFoundException::class)
     override fun loadUserByUsername(emailAddress: String): UserDetails {
         val userOptional = userRepository.findByEmailAddress(emailAddress)
@@ -25,6 +36,17 @@ class AuthUserDetailsService(private val userRepository: UserRepository) : UserD
         }
     }
 
+    /**
+     * Loads user by [userId] instead, fetching from the [UserRepository].
+     *
+     * Builds a [UserDetails] token using springs [User.builder].
+     *
+     * @see loadUserByUsername
+     * @see UserDetails
+     * @see UserDetailsService
+     * @see User.builder
+     * @author SadSpongeBob
+     */
     @Throws(UsernameNotFoundException::class)
     fun loadUserByUserId(userId: String): UserDetails {
         val userOptional = userRepository.findById(userId)
