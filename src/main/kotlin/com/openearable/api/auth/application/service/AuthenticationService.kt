@@ -17,22 +17,22 @@ import com.openearable.api.common.model.error.ResourceError
 import com.openearable.api.user.interfaces.out.UserRepository
 import com.openearable.api.user.model.mapper.UserMapper
 import io.jsonwebtoken.ExpiredJwtException
-import java.util.*
-import java.util.concurrent.TimeUnit
 import mu.KotlinLogging
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.security.authentication.AuthenticationManager
-import org.springframework.security.authentication.BadCredentialsException
 import org.springframework.security.authentication.DisabledException
 import org.springframework.security.authentication.LockedException
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
 import org.springframework.security.core.Authentication
+import org.springframework.security.core.AuthenticationException
 import org.springframework.security.core.userdetails.User
 import org.springframework.security.core.userdetails.UserDetails
 import org.springframework.security.core.userdetails.UsernameNotFoundException
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.util.*
+import java.util.concurrent.TimeUnit
 
 private val logger = KotlinLogging.logger {}
 
@@ -127,7 +127,7 @@ class AuthenticationService(
                         return ResourceError.NotAllowedError().left()
                     } catch (ex: LockedException) {
                         return ResourceError.NotAllowedError().left()
-                    } catch (ex: BadCredentialsException) {
+                    } catch (ex: AuthenticationException) {
                         return ResourceError.UnauthorizedError().left()
                     }
 

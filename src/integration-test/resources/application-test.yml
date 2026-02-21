@@ -1,0 +1,53 @@
+# The Testing environment #
+###########################
+spring:
+  application:
+    name: Open Earable
+  docker:
+    compose:
+      enabled: false
+  mail:
+    host: in-v3.mailjet.com
+    port: 2525
+    username: ${MAIL_USERNAME:apiKey}
+    password: ${MAIL_PASSWORD:apiSecret}
+    from: ${MAIL_FROM:user@gmail.com}
+    properties:
+      mail.smtp.ssl.trust: in-v3.mailjet.com
+      mail.smtp.auth: true
+      mail.smtp.starttls.enable: true
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 5000
+      mail.smtp.writetimeout: 5000
+
+aws:
+  region: eu-central-1
+  s3:
+    bucketName: open-earable-storage
+    access-key: ${AWS_ACCESS:dummy-access-key}
+    secret-key: ${AWS_SECRET:dummy-secret-key}
+    expiration: PT10M   # 10 minutes
+
+auth:
+  exclude:
+    patterns: >
+      /api/auth/register,
+      /api/auth/authentication,
+      /api/auth/refresh,
+      /api/auth/*/reset-password
+  cors:
+    urls: >
+      http://localhost:8081
+    allowed-methods: >
+      POST,
+      PUT,
+      GET,
+      DELETE
+  jwt:
+    algorithm:
+      "HmacSHA256"
+    secret: ${JWT_SECRET:f3b8a9c2e74d5f6b1a0c9e2d8f4a7c6e5b9d1f0a3c8e7d6b2a4f9e1c5d8}
+    accessTokenExpiration: 86400000
+    refreshTokenExpiration: 86400000
+  email:
+    redirectBase: "open-earable://app/reset-password?token="
