@@ -2,7 +2,7 @@ package com.openearable.api.infrastructure
 
 import com.openearable.api.auth.application.service.AuthUserDetailsService
 import io.mockk.every
-import io.mockk.mockk
+import io.mockk.spyk
 import mu.KotlinLogging
 import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.context.annotation.Bean
@@ -27,8 +27,10 @@ class MockSecurityConfig {
      */
     @Bean
     @Primary
-    fun authUserDetailsService(): AuthUserDetailsService =
-        mockk<AuthUserDetailsService> {
+    fun authUserDetailsService(
+        authUserDetailsService: AuthUserDetailsService
+    ): AuthUserDetailsService =
+        spyk(authUserDetailsService) {
             every { loadUserByUserId(any()) } answers
                 {
                     val userId = firstArg<String>()
