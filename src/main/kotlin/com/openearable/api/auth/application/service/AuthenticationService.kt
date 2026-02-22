@@ -17,6 +17,8 @@ import com.openearable.api.common.model.error.ResourceError
 import com.openearable.api.user.interfaces.out.UserRepository
 import com.openearable.api.user.model.mapper.UserMapper
 import io.jsonwebtoken.ExpiredJwtException
+import java.util.*
+import java.util.concurrent.TimeUnit
 import mu.KotlinLogging
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.security.authentication.AuthenticationManager
@@ -31,8 +33,6 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
-import java.util.*
-import java.util.concurrent.TimeUnit
 
 private val logger = KotlinLogging.logger {}
 
@@ -165,7 +165,15 @@ class AuthenticationService(
                     }
 
                 userId.let { user ->
-                    val currentUserDetails = userDetailsService.loadUserByUserId(user)
+                    val currentUserDetails =
+                        try {
+                            userDetailsService.loadUserByUserId(user)
+                        } catch (ex: UsernameNotFoundException) {
+                            return ResourceError.UnauthorizedError(
+                                    "User that token belongs to not found"
+                                )
+                                .left()
+                        }
                     val refreshTokenOptional =
                         refreshTokenRepository.findById(refreshTokenRequest.refreshToken)
 
@@ -177,7 +185,11 @@ class AuthenticationService(
                                     refreshTokenRepository.delete(refreshToken)
                                     val newAccessToken = createAccessToken(currentUserDetails)
                                     val newRefreshToken = createRefreshToken(currentUserDetails)
-                                    AuthMapper.mapToAuthenticationResponse(newAccessToken, newRefreshToken).right()
+                                    AuthMapper.mapToAuthenticationResponse(
+                                            newAccessToken,
+                                            newRefreshToken,
+                                        )
+                                        .right()
                                 }
 
                                 false -> {
