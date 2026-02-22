@@ -3,13 +3,16 @@ package com.openearable.api.auth.application.service
 import com.openearable.api.auth.interfaces.out.EmailClient
 import com.openearable.api.auth.interfaces.out.RefreshTokenRepository
 import com.openearable.api.auth.model.http.AuthenticationRequest
+import com.openearable.api.auth.model.http.RefreshTokenRequest
 import com.openearable.api.auth.model.http.SignUpRequest
 import com.openearable.api.common.BaseServiceTest
 import com.openearable.api.common.factory.AuthFactory
 import com.openearable.api.common.factory.UserFactory
 import com.openearable.api.common.model.error.ResourceError
+import com.openearable.api.common.model.util.IdGenerator
 import com.openearable.api.user.interfaces.out.UserRepository
 import com.openearable.api.user.model.entity.UserEntity
+import io.jsonwebtoken.ExpiredJwtException
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.types.shouldBeInstanceOf
@@ -32,6 +35,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.Authentication
 import org.springframework.security.core.AuthenticationException
 import org.springframework.security.core.userdetails.UserDetails
+import org.springframework.security.core.userdetails.UsernameNotFoundException
 import org.springframework.security.crypto.password.PasswordEncoder
 
 @TestClassOrder(ClassOrderer.OrderAnnotation::class)
@@ -373,6 +377,119 @@ class AuthenticationServiceTest : BaseServiceTest() {
             response.isLeft() shouldBe true
             response.leftOrNull().shouldBeInstanceOf<ResourceError.InternalError>()
             verify(exactly = 1) { tokenService.generateToken(any(), any()) }
+        }
+    }
+
+    @Nested
+    @TestMethodOrder(MethodOrderer.OrderAnnotation::class)
+    @Order(3)
+    @DisplayName("Refresh Token Tests")
+    inner class RefreshTokenTest {
+        private val userDetails = mockk<UserDetails>()
+
+        private fun setupSuccessfulRefreshMocks(refreshTokenRequest: RefreshTokenRequest) {
+            val userId = IdGenerator.generateId("usr")
+            val tokenEntity =
+                AuthFactory.createRefreshToken(
+                    refreshToken = refreshTokenRequest.refreshToken,
+                    userId = userId,
+                )
+
+            every { tokenService.extractUserId(refreshTokenRequest.refreshToken) } returns userId
+
+            every { userDetailsService.loadUserByUserId(userId) } returns userDetails
+
+            every { refreshTokenRepository.findById(refreshTokenRequest.refreshToken) } returns
+                Optional.of(tokenEntity)
+            every { userDetails.username } returns userId
+
+            every { refreshTokenRepository.delete(tokenEntity) } returns Unit
+            every { tokenService.generateToken(any(), any()) } returns "mock.jwt.token"
+            every { refreshTokenRepository.save(any()) } returns mockk()
+        }
+
+        @Test
+        @Order(1)
+        @DisplayName("Should successfully refresh token")
+        fun `should return token when refresh`() {
+            val refreshToken = faker.random.randomString(length = 24)
+            val request = AuthFactory.createRefreshTokenRequest(token = refreshToken)
+
+            setupSuccessfulRefreshMocks(refreshTokenRequest = request)
+
+            val response = authenticationService.refreshAccessToken(request)
+
+            response.isRight() shouldBe true
+            verify(exactly = 1) { tokenService.extractUserId(refreshToken) }
+            verify(exactly = 1) { userDetailsService.loadUserByUserId(any()) }
+            verify(exactly = 1) { refreshTokenRepository.findById(refreshToken) }
+            verify(exactly = 3) { userDetails.username }
+            verify(exactly = 1) { refreshTokenRepository.delete(any()) }
+            verify(exactly = 2) { tokenService.generateToken(any(), any()) }
+            verify(exactly = 1) { refreshTokenRepository.save(any()) }
+        }
+
+        @Test
+        @Order(2)
+        @DisplayName("Should error when token expired")
+        fun `should throw error when token expired`() {
+            val request = AuthFactory.createRefreshTokenRequest()
+
+            val exception = mockk<ExpiredJwtException>()
+            every { exception.message } returns "Expired token"
+            every { tokenService.extractUserId(any()) } throws exception
+
+            val response = authenticationService.refreshAccessToken(request)
+
+            response.isLeft() shouldBe true
+            response.leftOrNull().shouldBeInstanceOf<ResourceError.UnauthorizedError>()
+            verify(exactly = 0) { userDetailsService.loadUserByUserId(any()) }
+            verify(exactly = 0) { refreshTokenRepository.findById(any()) }
+            verify(exactly = 0) { userDetails.username }
+            verify(exactly = 0) { refreshTokenRepository.delete(any()) }
+            verify(exactly = 0) { tokenService.generateToken(any(), any()) }
+            verify(exactly = 0) { refreshTokenRepository.save(any()) }
+        }
+
+        @Test
+        @Order(3)
+        @DisplayName("Should error when user not found")
+        fun `should throw error when user not found`() {
+            val request = AuthFactory.createRefreshTokenRequest()
+
+            setupSuccessfulRefreshMocks(refreshTokenRequest = request)
+
+            every { userDetailsService.loadUserByUserId(any()) } throws UsernameNotFoundException("User not found")
+
+            val response = authenticationService.refreshAccessToken(request)
+
+            response.isLeft() shouldBe true
+            response.leftOrNull().shouldBeInstanceOf<ResourceError.UnauthorizedError>()
+            verify(exactly = 0) { refreshTokenRepository.findById(any()) }
+            verify(exactly = 0) { userDetails.username }
+            verify(exactly = 0) { refreshTokenRepository.delete(any()) }
+            verify(exactly = 0) { tokenService.generateToken(any(), any()) }
+            verify(exactly = 0) { refreshTokenRepository.save(any()) }
+        }
+
+        @Test
+        @Order(4)
+        @DisplayName("Should error when token not found")
+        fun `should throw error when token not found`() {
+            val request = AuthFactory.createRefreshTokenRequest()
+
+            setupSuccessfulRefreshMocks(refreshTokenRequest = request)
+
+            every { refreshTokenRepository.findById(any()) } returns Optional.empty()
+
+            val response = authenticationService.refreshAccessToken(request)
+
+            response.isLeft() shouldBe true
+            response.leftOrNull().shouldBeInstanceOf<ResourceError.UnauthorizedError>()
+            verify(exactly = 0) { userDetails.username }
+            verify(exactly = 0) { refreshTokenRepository.delete(any()) }
+            verify(exactly = 0) { tokenService.generateToken(any(), any()) }
+            verify(exactly = 0) { refreshTokenRepository.save(any()) }
         }
     }
 }
