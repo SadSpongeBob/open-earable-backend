@@ -9,7 +9,7 @@ object UserFactory {
         name: String = faker.name.firstName(),
         userId: String = IdGenerator.generateId("usr"),
         emailAddress: String = "test.${UUID.randomUUID()}@example.com",
-        password: String = "StrongPassword123!",
+        password: String = "EncodedPassword",
         pictureKey: String? = null,
     ) =
         UserEntity(
