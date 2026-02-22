@@ -119,7 +119,7 @@ class AuthenticationService(
                     try {
                         authManager.authenticate(
                             UsernamePasswordAuthenticationToken(
-                                authenticationRequest.emailAddress.lowercase(),
+                                authenticationRequest.emailAddress.trim().lowercase(),
                                 authenticationRequest.password,
                             )
                         )
