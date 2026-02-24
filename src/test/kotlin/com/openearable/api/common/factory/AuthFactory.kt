@@ -4,6 +4,7 @@ import com.openearable.api.auth.model.entity.RefreshTokenEntity
 import com.openearable.api.auth.model.http.AuthenticationRequest
 import com.openearable.api.auth.model.http.RefreshTokenRequest
 import com.openearable.api.auth.model.http.SignUpRequest
+import com.openearable.api.auth.model.http.UpdateProfileRequest
 import com.openearable.api.common.model.util.IdGenerator
 import java.util.*
 
@@ -29,4 +30,14 @@ object AuthFactory {
     ) = RefreshTokenEntity(token = refreshToken, userId = userId, expiration = expiration)
 
     fun generateEmail() = "test.${UUID.randomUUID()}@example.com"
+
+    fun createUpdateProfileRequest(
+        emailAddress: String = generateEmail(),
+        password: String? = "ChangedPassword123!",
+    ) =
+        UpdateProfileRequest(
+            name = faker.name.firstName(),
+            emailAddress = emailAddress,
+            password = password,
+        )
 }

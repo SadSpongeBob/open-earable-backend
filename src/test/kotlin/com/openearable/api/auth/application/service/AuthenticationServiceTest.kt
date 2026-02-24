@@ -5,6 +5,7 @@ import com.openearable.api.auth.interfaces.out.RefreshTokenRepository
 import com.openearable.api.auth.model.http.AuthenticationRequest
 import com.openearable.api.auth.model.http.RefreshTokenRequest
 import com.openearable.api.auth.model.http.SignUpRequest
+import com.openearable.api.auth.model.http.UpdateProfileRequest
 import com.openearable.api.common.BaseServiceTest
 import com.openearable.api.common.factory.AuthFactory
 import com.openearable.api.common.factory.UserFactory
@@ -19,8 +20,8 @@ import io.kotest.matchers.types.shouldBeInstanceOf
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
-import org.junit.jupiter.api.BeforeEach
 import java.util.*
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.ClassOrderer
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.MethodOrderer
@@ -532,7 +533,8 @@ class AuthenticationServiceTest : BaseServiceTest() {
         fun `should throw error when user not found`() {
             val emailAddress = AuthFactory.generateEmail()
 
-            every { userDetailsService.loadUserByUsername(any()) } throws UsernameNotFoundException("User not found")
+            every { userDetailsService.loadUserByUsername(any()) } throws
+                UsernameNotFoundException("User not found")
 
             val response = authenticationService.resetPassword(emailAddress)
             response.isLeft() shouldBe true
@@ -540,6 +542,84 @@ class AuthenticationServiceTest : BaseServiceTest() {
             verify(exactly = 0) { userDetails.username }
             verify(exactly = 0) { tokenService.generateToken(any(), any()) }
             verify(exactly = 0) { emailClient.sendEmail(any(), any()) }
+        }
+    }
+
+    @Nested
+    @TestMethodOrder(MethodOrderer.OrderAnnotation::class)
+    @Order(5)
+    @DisplayName("Update User Tests")
+    inner class UpdateUserTest {
+        private fun setupSuccessfulUpdateMocks(request: UpdateProfileRequest, userId: String) {
+            val user = UserFactory.createUserEntity(userId = userId)
+            every { userRepository.findById(userId) } returns Optional.of(user)
+            every { userRepository.findByEmailAddress(request.emailAddress) } returns
+                Optional.empty()
+        }
+
+        @Test
+        @Order(1)
+        @DisplayName("Should successfully update user")
+        fun `should successfully update user`() {
+            val request = AuthFactory.createUpdateProfileRequest()
+            val userId = IdGenerator.generateId("usr")
+
+            setupSuccessfulUpdateMocks(request, userId)
+
+            val response = authenticationService.updateUser(request, userId)
+            response.isRight() shouldBe true
+            verify(exactly = 1) { userRepository.findById(userId) }
+            verify(exactly = 1) { userRepository.findByEmailAddress(request.emailAddress) }
+        }
+
+        @Test
+        @Order(2)
+        @DisplayName("Should successfully update user with normalization")
+        fun `should successfully update user with normalization`() {
+            val email = "CaPs.tEsT@EXamPlE.cOm"
+            val request = AuthFactory.createUpdateProfileRequest(emailAddress = email)
+            val userId = IdGenerator.generateId("usr")
+
+            setupSuccessfulUpdateMocks(request, userId)
+
+            val response = authenticationService.updateUser(request, userId)
+            response.isRight() shouldBe true
+            verify(exactly = 1) { userRepository.findById(userId) }
+            val normalized = email.lowercase().trim()
+            verify(exactly = 1) { userRepository.findByEmailAddress(normalized) }
+        }
+
+        @Test
+        @Order(3)
+        @DisplayName("Should successfully update user with trim")
+        fun `should successfully update user with trim`() {
+            val email = "  requires.trim@example.com  "
+            val request = AuthFactory.createUpdateProfileRequest(emailAddress = email)
+            val userId = IdGenerator.generateId("usr")
+
+            setupSuccessfulUpdateMocks(request, userId)
+
+            val response = authenticationService.updateUser(request, userId)
+            response.isRight() shouldBe true
+            verify(exactly = 1) { userRepository.findById(userId) }
+            val normalized = email.lowercase().trim()
+            verify(exactly = 1) { userRepository.findByEmailAddress(normalized) }
+        }
+
+        @Test
+        @Order(4)
+        @DisplayName("Should not update password")
+        fun `should not update password`() {
+            val email = AuthFactory.generateEmail()
+            val request = AuthFactory.createUpdateProfileRequest(emailAddress = email, password = null)
+            val userId = IdGenerator.generateId("usr")
+
+            setupSuccessfulUpdateMocks(request, userId)
+
+            val response = authenticationService.updateUser(request, userId)
+            response.isRight() shouldBe true
+            verify(exactly = 1) { userRepository.findById(userId) }
+            verify(exactly = 1) { userRepository.findByEmailAddress(email) }
         }
     }
 }
