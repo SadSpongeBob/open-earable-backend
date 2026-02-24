@@ -19,6 +19,7 @@ import io.kotest.matchers.types.shouldBeInstanceOf
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import org.junit.jupiter.api.BeforeEach
 import java.util.*
 import org.junit.jupiter.api.ClassOrderer
 import org.junit.jupiter.api.DisplayName
@@ -459,7 +460,8 @@ class AuthenticationServiceTest : BaseServiceTest() {
 
             setupSuccessfulRefreshMocks(refreshTokenRequest = request)
 
-            every { userDetailsService.loadUserByUserId(any()) } throws UsernameNotFoundException("User not found")
+            every { userDetailsService.loadUserByUserId(any()) } throws
+                UsernameNotFoundException("User not found")
 
             val response = authenticationService.refreshAccessToken(request)
 
@@ -490,6 +492,54 @@ class AuthenticationServiceTest : BaseServiceTest() {
             verify(exactly = 0) { refreshTokenRepository.delete(any()) }
             verify(exactly = 0) { tokenService.generateToken(any(), any()) }
             verify(exactly = 0) { refreshTokenRepository.save(any()) }
+        }
+    }
+
+    @Nested
+    @TestMethodOrder(MethodOrderer.OrderAnnotation::class)
+    @Order(4)
+    @DisplayName("Reset Password Tests")
+    inner class ResetPasswordTest {
+        private val userDetails = mockk<UserDetails>()
+
+        @BeforeEach
+        fun setupSuccessfulResetMocks() {
+            val userId = IdGenerator.generateId("usr")
+            every { userDetailsService.loadUserByUsername(any()) } returns userDetails
+            every { userDetails.username } returns userId
+
+            every { tokenService.generateToken(any(), any()) } returns "mock.jwt.token"
+            every { emailClient.sendEmail(any(), any()) } returns Unit
+        }
+
+        @Test
+        @Order(1)
+        @DisplayName("Should reset password successfully")
+        fun `should send email when reset password`() {
+            val emailAddress = AuthFactory.generateEmail()
+
+            val response = authenticationService.resetPassword(emailAddress)
+            response.isRight() shouldBe true
+            verify(exactly = 1) { userDetailsService.loadUserByUsername(emailAddress) }
+            verify(exactly = 1) { userDetails.username }
+            verify(exactly = 1) { tokenService.generateToken(any(), any()) }
+            verify(exactly = 1) { emailClient.sendEmail(emailAddress, any()) }
+        }
+
+        @Test
+        @Order(2)
+        @DisplayName("Should error when user not found")
+        fun `should throw error when user not found`() {
+            val emailAddress = AuthFactory.generateEmail()
+
+            every { userDetailsService.loadUserByUsername(any()) } throws UsernameNotFoundException("User not found")
+
+            val response = authenticationService.resetPassword(emailAddress)
+            response.isLeft() shouldBe true
+            response.leftOrNull().shouldBeInstanceOf<ResourceError.NotFoundError>()
+            verify(exactly = 0) { userDetails.username }
+            verify(exactly = 0) { tokenService.generateToken(any(), any()) }
+            verify(exactly = 0) { emailClient.sendEmail(any(), any()) }
         }
     }
 }

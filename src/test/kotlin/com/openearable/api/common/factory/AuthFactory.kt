@@ -10,12 +10,12 @@ import java.util.*
 object AuthFactory {
     fun createSignupRequest(
         name: String = faker.name.firstName(),
-        emailAddress: String = "test.${UUID.randomUUID()}@example.com",
+        emailAddress: String = generateEmail(),
         password: String = "StrongPassword123!",
     ): SignUpRequest = SignUpRequest(name = name, emailAddress = emailAddress, password = password)
 
     fun createAuthenticationRequest(
-        emailAddress: String = "test.${UUID.randomUUID()}@example.com",
+        emailAddress: String = generateEmail(),
         password: String = "StrongPassword123!",
     ) = AuthenticationRequest(emailAddress = emailAddress, password = password)
 
@@ -27,4 +27,6 @@ object AuthFactory {
         expiration: Long = 86400000L,
         userId: String = IdGenerator.generateId("usr"),
     ) = RefreshTokenEntity(token = refreshToken, userId = userId, expiration = expiration)
+
+    fun generateEmail() = "test.${UUID.randomUUID()}@example.com"
 }
