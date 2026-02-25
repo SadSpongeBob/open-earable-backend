@@ -551,10 +551,14 @@ class AuthenticationServiceTest : BaseServiceTest() {
     @DisplayName("Update User Tests")
     inner class UpdateUserTest {
         private fun setupSuccessfulUpdateMocks(request: UpdateProfileRequest, userId: String) {
+            val encodedPassword = "encodedPassword123!"
             val user = UserFactory.createUserEntity(userId = userId)
+            every { passwordEncoder.encode(request.password) } returns encodedPassword
             every { userRepository.findById(userId) } returns Optional.of(user)
-            every { userRepository.findByEmailAddress(request.emailAddress) } returns
-                Optional.empty()
+            every {
+                userRepository.findByEmailAddress(request.emailAddress.trim().lowercase())
+            } returns Optional.empty()
+            every { userRepository.save(any()) } returns mockk()
         }
 
         @Test
@@ -570,6 +574,8 @@ class AuthenticationServiceTest : BaseServiceTest() {
             response.isRight() shouldBe true
             verify(exactly = 1) { userRepository.findById(userId) }
             verify(exactly = 1) { userRepository.findByEmailAddress(request.emailAddress) }
+            verify(exactly = 1) { passwordEncoder.encode(any()) }
+            verify(exactly = 1) { userRepository.save(any()) }
         }
 
         @Test
@@ -584,7 +590,6 @@ class AuthenticationServiceTest : BaseServiceTest() {
 
             val response = authenticationService.updateUser(request, userId)
             response.isRight() shouldBe true
-            verify(exactly = 1) { userRepository.findById(userId) }
             val normalized = email.lowercase().trim()
             verify(exactly = 1) { userRepository.findByEmailAddress(normalized) }
         }
@@ -601,7 +606,6 @@ class AuthenticationServiceTest : BaseServiceTest() {
 
             val response = authenticationService.updateUser(request, userId)
             response.isRight() shouldBe true
-            verify(exactly = 1) { userRepository.findById(userId) }
             val normalized = email.lowercase().trim()
             verify(exactly = 1) { userRepository.findByEmailAddress(normalized) }
         }
@@ -611,15 +615,15 @@ class AuthenticationServiceTest : BaseServiceTest() {
         @DisplayName("Should not update password")
         fun `should not update password`() {
             val email = AuthFactory.generateEmail()
-            val request = AuthFactory.createUpdateProfileRequest(emailAddress = email, password = null)
+            val request =
+                AuthFactory.createUpdateProfileRequest(emailAddress = email, password = null)
             val userId = IdGenerator.generateId("usr")
 
             setupSuccessfulUpdateMocks(request, userId)
 
             val response = authenticationService.updateUser(request, userId)
             response.isRight() shouldBe true
-            verify(exactly = 1) { userRepository.findById(userId) }
-            verify(exactly = 1) { userRepository.findByEmailAddress(email) }
+            verify(exactly = 0) { passwordEncoder.encode(any()) }
         }
     }
 }
