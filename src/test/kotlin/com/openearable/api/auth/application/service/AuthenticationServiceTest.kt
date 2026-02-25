@@ -14,6 +14,7 @@ import com.openearable.api.common.model.util.IdGenerator
 import com.openearable.api.user.interfaces.out.UserRepository
 import com.openearable.api.user.model.entity.UserEntity
 import io.jsonwebtoken.ExpiredJwtException
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.types.shouldBeInstanceOf
@@ -36,6 +37,7 @@ import org.springframework.security.authentication.LockedException
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
 import org.springframework.security.core.Authentication
 import org.springframework.security.core.AuthenticationException
+import org.springframework.security.core.userdetails.User
 import org.springframework.security.core.userdetails.UserDetails
 import org.springframework.security.core.userdetails.UsernameNotFoundException
 import org.springframework.security.crypto.password.PasswordEncoder
@@ -694,6 +696,57 @@ class AuthenticationServiceTest : BaseServiceTest() {
 
             result.isLeft() shouldBe true
             result.leftOrNull().shouldBeInstanceOf<ResourceError.BadRequestError>()
+        }
+    }
+
+    @Nested
+    @TestMethodOrder(MethodOrderer.OrderAnnotation::class)
+    @Order(6)
+    @DisplayName("Extract UserId Tests")
+    inner class ExtractUserIdTests {
+        private val authentication = mockk<Authentication>()
+        private val user = mockk<User>()
+
+        private fun setupSuccessfulExtractMocks(userId: String) {
+            every { authentication.principal } returns user
+            every { user.username } returns userId
+        }
+
+        @Test
+        @Order(1)
+        @DisplayName("Should successfully extract userId")
+        fun `should return userId when extract userId`() {
+            val userId = IdGenerator.generateId("usr")
+
+            setupSuccessfulExtractMocks(userId = userId)
+
+            val result = authenticationService.extractUserIdFromAuth(authentication)
+
+            result shouldBe userId
+            verify(exactly = 1) { authentication.principal }
+            verify(exactly = 1) { user.username }
+        }
+
+        @Test
+        @Order(2)
+        @DisplayName("Should error when principal is not a User")
+        fun `should throw ClassCastException when principal is not User`() {
+            every { authentication.principal } returns "not-a-user"
+
+            shouldThrow<ClassCastException> {
+                authenticationService.extractUserIdFromAuth(authentication)
+            }
+        }
+
+        @Test
+        @Order(3)
+        @DisplayName("Should error when principal is null")
+        fun `should throw when principal is null`() {
+            every { authentication.principal } returns null
+
+            shouldThrow<NullPointerException> {
+                authenticationService.extractUserIdFromAuth(authentication)
+            }
         }
     }
 }
