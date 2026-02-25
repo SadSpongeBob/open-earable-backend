@@ -13,9 +13,10 @@ object UserFactory {
         pictureKey: String? = null,
     ) =
         UserEntity(
+            userId = userId,
             name = name.trim(),
             emailAddress = emailAddress.trim().lowercase(),
             password = password.trim(),
-            pictureKey = null,
+            pictureKey = pictureKey,
         )
 }

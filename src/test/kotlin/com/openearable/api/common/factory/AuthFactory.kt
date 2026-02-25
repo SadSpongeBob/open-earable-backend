@@ -32,11 +32,12 @@ object AuthFactory {
     fun generateEmail() = "test.${UUID.randomUUID()}@example.com"
 
     fun createUpdateProfileRequest(
+        name: String = faker.name.firstName(),
         emailAddress: String = generateEmail(),
         password: String? = "ChangedPassword123!",
     ) =
         UpdateProfileRequest(
-            name = faker.name.firstName(),
+            name = name,
             emailAddress = emailAddress,
             password = password,
         )

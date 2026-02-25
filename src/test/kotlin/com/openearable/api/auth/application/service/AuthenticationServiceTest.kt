@@ -625,5 +625,75 @@ class AuthenticationServiceTest : BaseServiceTest() {
             response.isRight() shouldBe true
             verify(exactly = 0) { passwordEncoder.encode(any()) }
         }
+
+        @Test
+        @Order(5)
+        @DisplayName("Should successfully update user when email not changed")
+        fun `should successfully update user when email not changed`() {
+            val email = AuthFactory.generateEmail()
+            val userId = IdGenerator.generateId("usr")
+            val existingUser = UserFactory.createUserEntity(userId = userId, emailAddress = email)
+
+            every { passwordEncoder.encode(any()) } returns "encodedPassword!"
+            every { userRepository.findById(userId) } returns Optional.of(existingUser)
+            every { userRepository.findByEmailAddress(email.lowercase().trim()) } returns
+                Optional.of(existingUser)
+            every { userRepository.save(any()) } returns mockk()
+
+            val request = AuthFactory.createUpdateProfileRequest(emailAddress = email)
+
+            val result = authenticationService.updateUser(request, userId)
+            result.isRight() shouldBe true
+            verify(exactly = 1) { userRepository.findById(userId) }
+            verify(exactly = 1) { userRepository.findByEmailAddress(email) }
+        }
+
+        @Test
+        @Order(6)
+        @DisplayName("Should error when duplicate email")
+        fun `should return error when register with duplicate email`() {
+            val testEmail = "duplicate@example.com"
+            val existingUser = UserFactory.createUserEntity(emailAddress = testEmail)
+
+            val userId = IdGenerator.generateId("usr")
+            val request = AuthFactory.createUpdateProfileRequest(emailAddress = testEmail)
+
+            every { userRepository.findById(userId) } returns Optional.of(mockk())
+            every { userRepository.findByEmailAddress(testEmail.lowercase().trim()) } returns
+                Optional.of(existingUser)
+
+            val result = authenticationService.updateUser(request, userId)
+
+            result.isLeft() shouldBe true
+            result.leftOrNull().shouldBeInstanceOf<ResourceError.ConflictError>()
+            verify(exactly = 0) { passwordEncoder.encode(any()) }
+            verify(exactly = 0) { userRepository.save(any()) }
+        }
+
+        @Test
+        @Order(7)
+        @DisplayName("Should error when weak password")
+        fun `should return error when weak password`() {
+            val userId = IdGenerator.generateId("usr")
+            val request = AuthFactory.createUpdateProfileRequest(password = "weak")
+
+            val result = authenticationService.updateUser(request, userId)
+
+            result.isLeft() shouldBe true
+            result.leftOrNull().shouldBeInstanceOf<ResourceError.BadRequestError>()
+        }
+
+        @Test
+        @Order(8)
+        @DisplayName("Should error when empty name")
+        fun `should return error when empty name`() {
+            val userId = IdGenerator.generateId("usr")
+            val request = AuthFactory.createUpdateProfileRequest(name = "")
+
+            val result = authenticationService.updateUser(request, userId)
+
+            result.isLeft() shouldBe true
+            result.leftOrNull().shouldBeInstanceOf<ResourceError.BadRequestError>()
+        }
     }
 }
