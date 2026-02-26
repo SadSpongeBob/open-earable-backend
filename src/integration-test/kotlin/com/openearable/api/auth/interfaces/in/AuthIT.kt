@@ -337,5 +337,58 @@ class AuthIT(
             val response = delete<String>("/auth/$email/reset-password", email)
             response.statusCode shouldBe HttpStatus.NOT_FOUND
         }
+
+        @Test
+        @Order(12)
+        @DisplayName("Update User Successful Test")
+        fun `should return 204 when update user`() {
+            val user = registerUser()
+
+            val request = AuthFactory.createUpdateProfileRequest()
+
+            val response = put<String>("/auth/update", request, userId = user.userId)
+            response.statusCode shouldBe HttpStatus.NO_CONTENT
+
+            val updated =
+                userRepository.findById(user.userId).orElseThrow {
+                    AssertionError("user not found")
+                }
+            updated.name shouldBe request.name
+            updated.emailAddress shouldBe request.emailAddress
+        }
+
+        @Test
+        @Order(13)
+        @DisplayName("Update User Invalid Request Error Test")
+        fun `should return 400 when update user`() {
+            val blankNameRequest = AuthFactory.createUpdateProfileRequest(name = "12345")
+            val blankNameResponse = put<String>("/auth/update", blankNameRequest)
+
+            val invalidEmailRequest =
+                AuthFactory.createUpdateProfileRequest(emailAddress = "badEmAil.example.com")
+            val invalidEmailResponse = put<String>("/auth/update", invalidEmailRequest)
+
+            val invalidPasswordRequest =
+                AuthFactory.createUpdateProfileRequest(password = "bad password")
+            val invalidPasswordResponse = put<String>("/auth/update", invalidPasswordRequest)
+
+            blankNameResponse.statusCode shouldBe HttpStatus.BAD_REQUEST
+            invalidEmailResponse.statusCode shouldBe HttpStatus.BAD_REQUEST
+            invalidPasswordResponse.statusCode shouldBe HttpStatus.BAD_REQUEST
+        }
+
+        @Test
+        @Order(14)
+        @DisplayName("Update User Conflict Error Test")
+        fun `should return 409 when update user`() {
+            val user = registerUser()
+
+            val conflictingEmail = AuthFactory.generateEmail()
+            registerUser(emailAddress = conflictingEmail)
+
+            val request = AuthFactory.createUpdateProfileRequest(emailAddress = conflictingEmail)
+            val response = put<String>("/auth/update", request, userId = user.userId)
+            response.statusCode shouldBe HttpStatus.CONFLICT
+        }
     }
 }
