@@ -7,12 +7,11 @@ import com.openearable.api.auth.model.http.UpdateProfileRequest
 import java.util.*
 
 object AuthFactory {
-    fun createSignupRequest(emailAddress: String = generateEmail()): SignUpRequest =
-        SignUpRequest(
-            name = faker.name.firstName(),
-            emailAddress = emailAddress,
-            password = "StrongPassword123!",
-        )
+    fun createSignupRequest(
+        name: String = faker.name.firstName(),
+        emailAddress: String = generateEmail(),
+        password: String = "StrongPassword123!",
+    ): SignUpRequest = SignUpRequest(name = name, emailAddress = emailAddress, password = password)
 
     fun createAuthenticationRequest(
         emailAddress: String = generateEmail(),

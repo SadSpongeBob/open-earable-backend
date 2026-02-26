@@ -4,7 +4,6 @@ import com.openearable.api.auth.application.service.TokenService
 import com.openearable.api.auth.interfaces.out.EmailClient
 import com.openearable.api.auth.interfaces.out.RefreshTokenRepository
 import com.openearable.api.auth.model.entity.RefreshTokenEntity
-import com.openearable.api.auth.model.http.SignUpRequest
 import com.openearable.api.common.model.util.IdGenerator
 import com.openearable.api.factories.AuthFactory
 import com.openearable.api.factories.UserFactory
@@ -159,35 +158,19 @@ class AuthIT(
         @Order(2)
         @DisplayName("Register Bad Request Error Test")
         fun `should return 400 when register`() {
-            val invalidNameRequest =
-                SignUpRequest(
-                    name = "12345",
-                    emailAddress = AuthFactory.generateEmail(),
-                    password = "StrongPassword123!",
-                )
-
+            val invalidNameRequest = AuthFactory.createSignupRequest(name = "12345")
             val invalidNameResponse = post<String>("/auth/register", invalidNameRequest, null)
-            invalidNameResponse.statusCode shouldBe HttpStatus.BAD_REQUEST
 
             val invalidEmailRequest =
-                SignUpRequest(
-                    name = faker.name.firstName(),
-                    emailAddress = "badEmAil.example.com",
-                    password = "StrongPassword123!",
-                )
-
+                AuthFactory.createSignupRequest(emailAddress = "badEmAil.example.com")
             val invalidEmailResponse = post<String>("/auth/register", invalidEmailRequest, null)
-            invalidEmailResponse.statusCode shouldBe HttpStatus.BAD_REQUEST
 
-            val invalidPasswordRequest =
-                SignUpRequest(
-                    name = faker.name.firstName(),
-                    emailAddress = AuthFactory.generateEmail(),
-                    password = "invalid password",
-                )
-
+            val invalidPasswordRequest = AuthFactory.createSignupRequest(password = "bad password")
             val invalidPasswordResponse =
                 post<String>("/auth/register", invalidPasswordRequest, null)
+
+            invalidNameResponse.statusCode shouldBe HttpStatus.BAD_REQUEST
+            invalidEmailResponse.statusCode shouldBe HttpStatus.BAD_REQUEST
             invalidPasswordResponse.statusCode shouldBe HttpStatus.BAD_REQUEST
         }
 
