@@ -29,7 +29,7 @@ import org.springframework.http.HttpStatus
 
 @TestClassOrder(ClassOrderer.OrderAnnotation::class)
 @DisplayName("Auth Module Tester")
-class AuthTest(
+class AuthIT(
     @Value("\${auth.jwt.refreshTokenExpiration}") private val refreshTokenExpiration: Long
 ) : RestTestClient() {
     @Autowired private lateinit var tokenService: TokenService
