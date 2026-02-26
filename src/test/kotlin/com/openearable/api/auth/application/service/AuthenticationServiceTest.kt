@@ -683,6 +683,23 @@ class AuthenticationServiceTest : BaseServiceTest() {
 
         @Test
         @Order(6)
+        @DisplayName("Should error when user not found")
+        fun `should return error when user not found`() {
+            val request = AuthFactory.createUpdateProfileRequest()
+            val userId = IdGenerator.generateId("usr")
+
+            every { userRepository.findById(userId) } returns Optional.empty()
+
+            val response = authenticationService.updateUser(request, userId)
+            response.isLeft() shouldBe true
+            response.leftOrNull().shouldBeInstanceOf<ResourceError.InternalError>()
+            verify(exactly = 0) { userRepository.findByEmailAddress(request.emailAddress) }
+            verify(exactly = 0) { passwordEncoder.encode(any()) }
+            verify(exactly = 0) { userRepository.save(any()) }
+        }
+
+        @Test
+        @Order(7)
         @DisplayName("Should error when duplicate email")
         fun `should return error when register with duplicate email`() {
             val testEmail = "duplicate@example.com"
@@ -704,7 +721,7 @@ class AuthenticationServiceTest : BaseServiceTest() {
         }
 
         @Test
-        @Order(7)
+        @Order(8)
         @DisplayName("Should error when weak password")
         fun `should return error when weak password`() {
             val userId = IdGenerator.generateId("usr")
@@ -717,7 +734,7 @@ class AuthenticationServiceTest : BaseServiceTest() {
         }
 
         @Test
-        @Order(8)
+        @Order(9)
         @DisplayName("Should error when empty name")
         fun `should return error when empty name`() {
             val userId = IdGenerator.generateId("usr")
