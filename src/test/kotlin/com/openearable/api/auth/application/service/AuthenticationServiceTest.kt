@@ -496,6 +496,37 @@ class AuthenticationServiceTest : BaseServiceTest() {
             verify(exactly = 0) { tokenService.generateToken(any(), any()) }
             verify(exactly = 0) { refreshTokenRepository.save(any()) }
         }
+
+        @Test
+        @Order(5)
+        @DisplayName("Should error when token doesn't belong to user")
+        fun `should throw error when token doesn't belong to user`() {
+            val request = AuthFactory.createRefreshTokenRequest()
+
+            val tokenOwner = IdGenerator.generateId("usr")
+            val tokenEntity =
+                AuthFactory.createRefreshToken(
+                    refreshToken = request.refreshToken,
+                    userId = tokenOwner
+                )
+
+            val userId = IdGenerator.generateId("usr")
+
+            every { tokenService.extractUserId(request.refreshToken) } returns userId
+
+            every { userDetailsService.loadUserByUserId(userId) } returns userDetails
+
+            every { refreshTokenRepository.findById(request.refreshToken) } returns
+                Optional.of(tokenEntity)
+            every { userDetails.username } returns userId
+
+            val result = authenticationService.refreshAccessToken(request)
+            result.isLeft() shouldBe true
+            result.leftOrNull().shouldBeInstanceOf<ResourceError.UnauthorizedError>()
+            verify(exactly = 0) { refreshTokenRepository.delete(any()) }
+            verify(exactly = 0) { tokenService.generateToken(any(), any()) }
+            verify(exactly = 0) { refreshTokenRepository.save(any()) }
+        }
     }
 
     @Nested
