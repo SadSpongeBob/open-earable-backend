@@ -38,7 +38,7 @@ class AuthIT(
     @Autowired private lateinit var refreshTokenRepository: RefreshTokenRepository
     @Autowired private lateinit var userRepository: UserRepository
     @Autowired private lateinit var userFactory: UserFactory
-    @MockkBean private lateinit var emailClient: EmailClient
+    @MockkBean @Autowired private lateinit var emailClient: EmailClient
 
     private fun generateToken(
         userId: String,
