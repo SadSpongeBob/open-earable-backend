@@ -1,5 +1,6 @@
 package com.openearable.api.auth.interfaces.`in`
 
+import com.ninjasquad.springmockk.MockkBean
 import com.openearable.api.auth.application.service.TokenService
 import com.openearable.api.auth.interfaces.out.EmailClient
 import com.openearable.api.auth.interfaces.out.RefreshTokenRepository
@@ -13,8 +14,7 @@ import com.openearable.api.user.model.entity.UserEntity
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.string.shouldNotHaveLength
-import io.mockk.coEvery
-import io.mockk.impl.annotations.MockK
+import io.mockk.every
 import java.util.*
 import org.json.JSONObject
 import org.junit.jupiter.api.ClassOrderer
@@ -38,6 +38,7 @@ class AuthIT(
     @Autowired private lateinit var refreshTokenRepository: RefreshTokenRepository
     @Autowired private lateinit var userRepository: UserRepository
     @Autowired private lateinit var userFactory: UserFactory
+    @MockkBean private lateinit var emailClient: EmailClient
 
     private fun generateToken(
         userId: String,
@@ -114,8 +115,6 @@ class AuthIT(
     @Order(2)
     @DisplayName("Controller Test")
     inner class ControllerTest {
-        @MockK private lateinit var emailClient: EmailClient
-
         private fun JSONObject.validateTokens(): JSONObject {
             val access = this.getString("accessToken")
             val refresh = this.getString("refreshToken")
@@ -302,7 +301,7 @@ class AuthIT(
         @Order(10)
         @DisplayName("Reset Password Successful Test")
         fun `should return 204 when reset password`() {
-            coEvery { emailClient.sendEmail(any(), any()) } returns Unit
+            every { emailClient.sendEmail(any(), any()) } returns Unit
 
             val email = AuthFactory.generateEmail()
             registerUser(emailAddress = email)
