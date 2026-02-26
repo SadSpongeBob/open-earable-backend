@@ -33,7 +33,17 @@ class RecordingService(
     private val recordingRepository: RecordingRepository,
     private val projectRepository: ProjectRepository,
 ) {
-    fun uploadRecording(
+    /**
+     * Initiates recording upload, creating presigned URLs for video and sensor files.
+     * Ensures unique recording name within project or user scope.
+     *
+     * @param request Upload metadata with video, sensors, and optional project ID
+     * @param userId User uploading the recording
+     * @return UploadRecordingResponse with presigned URLs for file uploads
+     * @author SadSpongebob
+     * @author mayasjain
+     */
+    fun startUpload(
         request: UploadRecordingRequest,
         userId: String,
     ): Either<ResourceError, UploadRecordingResponse> {
@@ -92,6 +102,14 @@ class RecordingService(
             .flatMap { it }
     }
 
+    /**
+     * Marks upload complete after validating video and sensor file metadata against declared values.
+     *
+     * @param recordingId Recording being uploaded
+     * @param userId User who started upload
+     * @return RecordingDto with generated thumbnail URL
+     * @author SadSpongebob
+     */
     fun completeUpload(recordingId: String, userId: String): Either<ResourceError, RecordingDto> {
         return Either.catch {
                 val recordingOptional = recordingRepository.findById(recordingId)
@@ -140,6 +158,16 @@ class RecordingService(
             .flatMap { it }
     }
 
+    /**
+     * Updates recording name with access validation for project or user-owned recordings.
+     * Ensures unique name within scope.
+     *
+     * @param recordingId Recording to update
+     * @param request New recording name
+     * @param userId User performing update (must have write access)
+     * @return Updated RecordingDto
+     * @author mayasjain
+     */
     fun updateRecording(recordingId: String, request: UpdateRecordingRequest, userId: String): Either<ResourceError, RecordingDto> {
         return Either.catch {
                 val recordingOptional = recordingRepository.findById(recordingId)
@@ -185,7 +213,7 @@ class RecordingService(
                         }
                     }
 
-                    val updatedRecording = RecordingMapper.copyEntity(request, recording)
+                    val updatedRecording = recording.copy(name = request.name)
                     val saved = recordingRepository.save(updatedRecording)
 
                     val thumbnailUrl = saved.thumbnailKey?.let { storageClient.generateGetUrl(it) }
@@ -228,6 +256,15 @@ class RecordingService(
             .flatMap { it }
     }
 
+    /**
+     * Deletes recording and all associated S3 files (video, sensors, thumbnail).
+     * Validates project write access or user ownership before deletion.
+     *
+     * @param recordingId Recording to delete
+     * @param userId User performing deletion
+     * @return Unit on success
+     * @author mayasjain
+     */
     fun deleteRecording(recordingId: String, userId: String): Either<ResourceError, Unit> {
         return Either.catch {
                 val recordingOptional = recordingRepository.findById(recordingId)
@@ -280,52 +317,66 @@ class RecordingService(
             .flatMap { it }
     }
 
+    /**
+     * Retrieves recording with access validation and generates URLs for video and sensor files.
+     *
+     * @param recordingId Recording to retrieve
+     * @param userId User requesting the recording
+     * @return GetRecordingResponse with file URLs and metadata
+     * @author SadSpongebob
+     */
     fun getRecording(
         recordingId: String,
         userId: String,
     ): Either<ResourceError, GetRecordingResponse> {
         return Either.catch {
-                val recordingOptional = recordingRepository.findById(recordingId)
-                if (recordingOptional.isPresent) {
-                    val recording = recordingOptional.get()
-                    val projectId = recording.projectId
-                    if (projectId != null && !userHasProjectViewAccess(projectId, userId)) {
+            val recordingOptional = recordingRepository.findById(recordingId)
+            if (recordingOptional.isPresent) {
+                val recording = recordingOptional.get()
+                val projectId = recording.projectId
+                if (projectId != null) {
+                    if (!userHasProjectViewAccess(projectId, userId)) {
                         return@catch ResourceError.NotAllowedError(
                             "User doesn't have the required role to view this recording"
                         ).left()
-                    } else {
-                        if (recording.userId != userId) {
-                            return@catch ResourceError.NotAllowedError(
-                                "User doesn't have the permission to view this recording"
-                            ).left()
-                        }
                     }
-
-                    val videoUrl = storageClient.generateGetUrl(recording.video.key)
-
-                    val sensors =
-                        recording.sensors.map {
-                            val sensorUrl = storageClient.generateGetUrl(it.file.key)
-                            RecordingMapper.mapSensorToGetSensorResponse(it, sensorUrl)
-                        }
-                    RecordingMapper.mapToGetRecordingResponse(recording, videoUrl, sensors).right()
                 } else {
-                    return@catch ResourceError.NotFoundError(
-                            recordingId,
-                            "Recording with recordingId",
-                        )
-                        .left()
+                    if (recording.userId != userId) {
+                        return@catch ResourceError.NotAllowedError(
+                            "User doesn't have the permission to view this recording"
+                        ).left()
+                    }
                 }
-            }
-            .onLeft {
-                logger.error {
-                    "An unexpected error occurred: ${it.message}, and the stackTrace is: ${it.stackTraceToString()}"
+
+                val videoUrl = storageClient.generateGetUrl(recording.video.key)
+
+                val sensors = recording.sensors.map {
+                    val sensorUrl = storageClient.generateGetUrl(it.file.key)
+                    RecordingMapper.mapSensorToGetSensorResponse(it, sensorUrl)
                 }
+                RecordingMapper.mapToGetRecordingResponse(recording, videoUrl, sensors).right()
+            } else {
+                return@catch ResourceError.NotFoundError(
+                    recordingId,
+                    "Recording with recordingId",
+                ).left()
             }
-            .mapLeft { ResourceError.InternalError() }
-            .flatMap { it }
+        }.onLeft {
+            logger.error {
+                "An unexpected error occurred: ${it.message}, and the stackTrace is: ${it.stackTraceToString()}"
+            }
+        }.mapLeft { ResourceError.InternalError() }.flatMap { it }
     }
 
+    /**
+     * Duplicates completed recordings to project or user scope, copying all S3 files with new keys.
+     * Validates write access to target project if specified.
+     *
+     * @param request Recording IDs and optional target project
+     * @param userId User duplicating recordings
+     * @return List of duplicated RecordingDto
+     * @author SadSpongebob
+     */
     fun duplicateRecordings(
         request: DuplicateRecordingRequest,
         userId: String,
@@ -497,8 +548,12 @@ class RecordingService(
     }
 
     /**
-     * Duplicates a recording by copying its underlying S3 objects (video, sensors, thumbnail) and
-     * returning a new RecordingEntity with new ids/keys.
+     * Duplicates recording by copying S3 objects (video, sensors, thumbnail) with new keys.
+     *
+     * @param recording RecordingEntity to duplicate
+     * @param userId User duplicating the recording
+     * @return New RecordingEntity with copied files and generated IDs
+     * @author SadSpongebob
      */
     private fun duplicateRecording(recording: RecordingEntity, userId: String): RecordingEntity {
         val recordingId = IdGenerator.generateId("rcd")

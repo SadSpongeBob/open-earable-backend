@@ -50,6 +50,16 @@ class SecurityConfiguration(
         return source
     }
 
+    /**
+     * Configures security filter chain with JWT authentication, CORS, and authorization rules.
+     *
+     * @param http HttpSecurity to configure
+     * @param exceptionHandlingFilter Handles JWT/auth exceptions
+     * @param jwtAuthenticationFilter Extracts and validates JWT tokens
+     * @param principalAuthenticationProvider Validates credentials
+     * @return Configured DefaultSecurityFilterChain
+     * @author SadSpongebob
+     */
     @Bean
     fun securityFilterChain(
         http: HttpSecurity,

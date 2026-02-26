@@ -32,6 +32,14 @@ class UserService(
     private val projectService: ProjectService,
     private val recordingService: RecordingService,
 ) {
+    /**
+     * Generates presigned URL for uploading user profile picture to S3.
+     *
+     * @param request File metadata (content type)
+     * @param userId User uploading the photo
+     * @return UploadPhotoResponse with presigned PUT URL
+     * @author SadSpongebob
+     */
     fun uploadNewPhoto(
         request: UploadPhotoRequest,
         userId: String,
@@ -49,6 +57,15 @@ class UserService(
             .mapLeft { ResourceError.InternalError() }
     }
 
+    /**
+     * Completes photo upload by validating file and replacing old profile picture.
+     * Deletes old photo from S3 if it exists.
+     *
+     * @param request S3 key of uploaded photo
+     * @param userId User completing the upload
+     * @return Updated UserDto with photo URL
+     * @author SadSpongebob
+     */
     fun completePhotoUpload(
         request: CompletePhotoUploadRequest,
         userId: String,
@@ -83,6 +100,13 @@ class UserService(
             .flatMap { it }
     }
 
+    /**
+     * Removes user profile picture and deletes from S3.
+     *
+     * @param userId User removing the photo
+     * @return Unit on success
+     * @author SadSpongebob
+     */
     fun removePhoto(userId: String): Either<ResourceError, Unit> {
         return Either.catch {
                 val user =
@@ -102,6 +126,13 @@ class UserService(
             .mapLeft { ResourceError.InternalError() }
     }
 
+    /**
+     * Retrieves user profile with photo URL if available.
+     *
+     * @param userId User to retrieve
+     * @return UserDto with profile and photo details
+     * @author mayasjain
+     */
     fun getUser(userId: String): Either<ResourceError, UserDto> {
         return Either.catch {
                 val user =
@@ -121,7 +152,15 @@ class UserService(
             .flatMap { it }
     }
 
-    fun deleteUser(userId: String): Either<ResourceError, Unit> {
+    /**
+     * Deletes user account and all associated data.
+     * Removes owned projects, leaves participating projects, deletes orphaned recordings and S3 files.
+     *
+     * @param userId User to delete
+     * @return Unit on success
+     * @author mayasjain
+     */
+    fun deleteAccount(userId: String): Either<ResourceError, Unit> {
         return Either.catch {
                 val user =
                     userRepository.findById(userId).orElseThrow {

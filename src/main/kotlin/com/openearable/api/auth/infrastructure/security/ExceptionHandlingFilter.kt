@@ -20,6 +20,14 @@ private val kLogger = KotlinLogging.logger {}
 
 @Component
 class ExceptionHandlingFilter(private val objectMapper: ObjectMapper) : OncePerRequestFilter() {
+    /**
+     * Handles JWT and authentication exceptions, converting them to error responses.
+     *
+     * @param request HTTP request
+     * @param response HTTP response
+     * @param filterChain Filter chain
+     * @author SadSpongebob
+     */
     override fun doFilterInternal(
         request: HttpServletRequest,
         response: HttpServletResponse,

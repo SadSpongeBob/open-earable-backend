@@ -33,13 +33,13 @@ class RecordingAPI(
     }
 
     @PostMapping(consumes = [MediaType.APPLICATION_JSON_VALUE])
-    fun uploadRecording(
+    fun startUpload(
         @RequestBody(required = true) @Valid request: UploadRecordingRequest,
         authentication: Authentication,
     ): RestResponse {
         val userId = authenticationService.extractUserIdFromAuth(authentication)
         return recordingService
-            .uploadRecording(request, userId)
+            .startUpload(request, userId)
             .fold(ifLeft = { RestResponse.ko(it) }, ifRight = { RestResponse.created(it) })
     }
 

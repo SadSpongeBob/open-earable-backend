@@ -16,6 +16,13 @@ import org.springframework.web.bind.annotation.RestControllerAdvice
 
 @RestControllerAdvice
 class ControllerAdvice {
+    /**
+     * Handles authentication and authorization-related exceptions.
+     *
+     * @param ex Authentication exception
+     * @return UnauthorizedError response
+     * @author SadSpongebob
+     */
     @ExceptionHandler(
         value =
             [
@@ -33,11 +40,25 @@ class ControllerAdvice {
         )
     }
 
+    /**
+     * Handles access denied and disabled user exceptions.
+     *
+     * @param ex Access/disabled exception
+     * @return NotAllowedError response
+     * @author SadSpongebob
+     */
     @ExceptionHandler(value = [AccessDeniedException::class, DisabledException::class])
     fun handleAccessDenied(ex: Exception): RestResponse {
         return RestResponse.ko(ResourceError.NotAllowedError())
     }
 
+    /**
+     * Handles validation errors, extracting field-level error details.
+     *
+     * @param ex Validation exception
+     * @return BadRequestError with detailed field errors
+     * @author SadSpongebob
+     */
     @ExceptionHandler(MethodArgumentNotValidException::class)
     fun handleValidationException(ex: MethodArgumentNotValidException): RestResponse {
         val errors =

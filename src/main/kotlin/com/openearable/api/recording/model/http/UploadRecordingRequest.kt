@@ -40,7 +40,6 @@ data class UploadRecordingRequest(
         @JsonProperty("sizeBytes") @field:Positive val sizeBytes: Long,
         @JsonProperty("timestamp") @field:PastOrPresent val timestamp: Instant,
     )
-
     @AssertTrue(message = "sensorIndex values must be unique")
     @JsonIgnore
     fun isValid(): Boolean {

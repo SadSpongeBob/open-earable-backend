@@ -14,6 +14,14 @@ class PrincipalAuthenticationProvider(
     private val passwordEncoder: PasswordEncoder
 ) : AuthenticationProvider {
 
+    /**
+     * Validates user credentials against stored user details.
+     *
+     * @param authentication Token with principal (email) and credentials (password)
+     * @return Authenticated token with user details
+     * @throws BadCredentialsException if password invalid
+     * @author SadSpongebob
+     */
     override fun authenticate(authentication: Authentication): Authentication {
         val principal = authentication.principal as String
         val password = authentication.credentials as String
