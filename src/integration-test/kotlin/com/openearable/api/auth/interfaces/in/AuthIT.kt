@@ -1,6 +1,7 @@
 package com.openearable.api.auth.interfaces.`in`
 
 import com.openearable.api.auth.application.service.TokenService
+import com.openearable.api.auth.interfaces.out.EmailClient
 import com.openearable.api.auth.interfaces.out.RefreshTokenRepository
 import com.openearable.api.auth.model.entity.RefreshTokenEntity
 import com.openearable.api.auth.model.http.SignUpRequest
@@ -13,6 +14,8 @@ import com.openearable.api.user.model.entity.UserEntity
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.string.shouldNotHaveLength
+import io.mockk.coEvery
+import io.mockk.impl.annotations.MockK
 import java.util.*
 import org.json.JSONObject
 import org.junit.jupiter.api.ClassOrderer
@@ -112,6 +115,8 @@ class AuthIT(
     @Order(2)
     @DisplayName("Controller Test")
     inner class ControllerTest {
+        @MockK private lateinit var emailClient: EmailClient
+
         private fun JSONObject.validateTokens(): JSONObject {
             val access = this.getString("accessToken")
             val refresh = this.getString("refreshToken")
@@ -125,7 +130,7 @@ class AuthIT(
 
         private fun registerUser(
             userId: String = IdGenerator.generateId("usr"),
-            emailAddress: String = "test.${UUID.randomUUID()}@example.com",
+            emailAddress: String = AuthFactory.generateEmail(),
             password: String = "StrongPassword123!",
         ): UserEntity {
 
@@ -157,7 +162,7 @@ class AuthIT(
             val invalidNameRequest =
                 SignUpRequest(
                     name = "12345",
-                    emailAddress = "test.${UUID.randomUUID()}@example.com",
+                    emailAddress = AuthFactory.generateEmail(),
                     password = "StrongPassword123!",
                 )
 
@@ -177,7 +182,7 @@ class AuthIT(
             val invalidPasswordRequest =
                 SignUpRequest(
                     name = faker.name.firstName(),
-                    emailAddress = "test.${UUID.randomUUID()}@example.com",
+                    emailAddress = AuthFactory.generateEmail(),
                     password = "invalid password",
                 )
 
@@ -190,7 +195,7 @@ class AuthIT(
         @Order(3)
         @DisplayName("Register Conflict Error Test")
         fun `should return 409 when register`() {
-            val emailAddress = "test.${UUID.randomUUID()}@example.com"
+            val emailAddress = AuthFactory.generateEmail()
             registerUser(emailAddress = emailAddress)
 
             val request = AuthFactory.createSignupRequest(emailAddress = emailAddress)
@@ -203,7 +208,7 @@ class AuthIT(
         @Order(4)
         @DisplayName("Authenticate Successful Test")
         fun `should return 200 when authenticate`() {
-            val email = "test.${UUID.randomUUID()}@example.com"
+            val email = AuthFactory.generateEmail()
             val password = "StrongPassword123!"
             registerUser(emailAddress = email, password = password)
 
@@ -236,7 +241,7 @@ class AuthIT(
         @Order(6)
         @DisplayName("Authenticate Unauthorized Error Test")
         fun `should return 401 when authenticate`() {
-            val email = "test.${UUID.randomUUID()}@example.com"
+            val email = AuthFactory.generateEmail()
             registerUser(emailAddress = email)
             val password = "invalidPassword"
 
@@ -308,6 +313,29 @@ class AuthIT(
             val request = AuthFactory.createRefreshTokenRequest(token = token)
             val response = post<String>("/auth/refresh", request, null)
             response.statusCode shouldBe HttpStatus.UNAUTHORIZED
+        }
+
+        @Test
+        @Order(10)
+        @DisplayName("Reset Password Successful Test")
+        fun `should return 204 when reset password`() {
+            coEvery { emailClient.sendEmail(any(), any()) } returns Unit
+
+            val email = AuthFactory.generateEmail()
+            registerUser(emailAddress = email)
+
+            val response = delete<String>("/auth/$email/reset-password", email)
+            response.statusCode shouldBe HttpStatus.NO_CONTENT
+        }
+
+        @Test
+        @Order(11)
+        @DisplayName("Reset Password Invalid Email Error Test")
+        fun `should return 404 when reset password`() {
+            val email = AuthFactory.generateEmail()
+
+            val response = delete<String>("/auth/$email/reset-password", email)
+            response.statusCode shouldBe HttpStatus.NOT_FOUND
         }
     }
 }
