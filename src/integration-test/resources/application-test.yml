@@ -9,9 +9,9 @@ spring:
   mail:
     host: in-v3.mailjet.com
     port: 2525
-    username: apiKey
-    password: apiSecret
-    from: user@gmail.com
+    username: ${MAIL_USERNAME:apiKey}
+    password: ${MAIL_PASSWORD:apiSecret}
+    from: ${MAIL_FROM:user@gmail.com}
     properties:
       mail.smtp.ssl.trust: in-v3.mailjet.com
       mail.smtp.auth: true
@@ -24,8 +24,8 @@ aws:
   region: eu-central-1
   s3:
     bucketName: open-earable-storage
-    access-key: dummy-access-key
-    secret-key: dummy-secret-key
+    access-key: ${AWS_ACCESS:dummy-access-key}
+    secret-key: ${AWS_SECRET:dummy-secret-key}
     expiration: PT10M   # 10 minutes
 
 auth:
@@ -46,7 +46,7 @@ auth:
   jwt:
     algorithm:
       "HmacSHA256"
-    secret: f3b8a9c2e74d5f6b1a0c9e2d8f4a7c6e5b9d1f0a3c8e7d6b2a4f9e1c5d8
+    secret: ${JWT_SECRET:f3b8a9c2e74d5f6b1a0c9e2d8f4a7c6e5b9d1f0a3c8e7d6b2a4f9e1c5d8}
     accessTokenExpiration: 86400000
     refreshTokenExpiration: 86400000
   email:
