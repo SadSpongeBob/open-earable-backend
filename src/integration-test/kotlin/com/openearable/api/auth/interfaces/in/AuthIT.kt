@@ -306,7 +306,7 @@ class AuthIT(
             val email = AuthFactory.generateEmail()
             registerUser(emailAddress = email)
 
-            val response = delete<String>("/auth/$email/reset-password", email)
+            val response = delete<String>("/auth/$email/reset-password", null)
             response.statusCode shouldBe HttpStatus.NO_CONTENT
         }
 
@@ -316,7 +316,7 @@ class AuthIT(
         fun `should return 404 when reset password`() {
             val email = AuthFactory.generateEmail()
 
-            val response = delete<String>("/auth/$email/reset-password", email)
+            val response = delete<String>("/auth/$email/reset-password", null)
             response.statusCode shouldBe HttpStatus.NOT_FOUND
         }
 
