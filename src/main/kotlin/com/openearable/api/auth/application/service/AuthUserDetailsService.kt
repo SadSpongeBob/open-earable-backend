@@ -23,17 +23,12 @@ class AuthUserDetailsService(private val userRepository: UserRepository) : UserD
      */
     @Throws(UsernameNotFoundException::class)
     override fun loadUserByUsername(emailAddress: String): UserDetails {
-        val userOptional = userRepository.findByEmailAddress(emailAddress)
+        val user =
+            userRepository.findByEmailAddress(emailAddress).orElseThrow {
+                UsernameNotFoundException("User with emailAddress: $emailAddress not found!")
+            }
 
-        when (userOptional.isPresent) {
-            true -> {
-                val user = userOptional.get()
-                return buildUserDetails(user.userId, user.password)
-            }
-            false -> {
-                throw UsernameNotFoundException("User with emailAddress: $emailAddress not found!")
-            }
-        }
+        return buildUserDetails(user.userId, user.password)
     }
 
     /**
@@ -49,17 +44,12 @@ class AuthUserDetailsService(private val userRepository: UserRepository) : UserD
      */
     @Throws(UsernameNotFoundException::class)
     fun loadUserByUserId(userId: String): UserDetails {
-        val userOptional = userRepository.findById(userId)
+        val user =
+            userRepository.findById(userId).orElseThrow {
+                UsernameNotFoundException("User with userId: $userId not found!")
+            }
 
-        when (userOptional.isPresent) {
-            true -> {
-                val user = userOptional.get()
-                return buildUserDetails(user.userId, user.password)
-            }
-            false -> {
-                throw UsernameNotFoundException("User with userId: $userId not found!")
-            }
-        }
+        return buildUserDetails(user.userId, user.password)
     }
 
     private fun buildUserDetails(userId: String, password: String): UserDetails {
