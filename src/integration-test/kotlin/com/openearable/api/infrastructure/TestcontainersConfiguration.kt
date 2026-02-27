@@ -17,7 +17,7 @@ class TestcontainersConfiguration {
     @Bean
     @ServiceConnection
     fun elasticsearchContainer(): ElasticsearchContainer =
-        ElasticsearchContainer("docker.elastic.co/elasticsearch/elasticsearch:8.4.0")
+        ElasticsearchContainer("docker.elastic.co/elasticsearch/elasticsearch:8.12.2")
             .withStartupTimeout(ofSeconds(60))
             .withEnv("discovery.type", "single-node")
             .withEnv("cluster.name", "elasticsearch")
