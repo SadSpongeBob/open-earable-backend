@@ -168,6 +168,7 @@ class RecordingIT : RestTestClient() {
                         key = key,
                     )
                 }
+            every { storageClient.deleteFile(any()) } returns Unit
         }
 
         @Test
@@ -296,6 +297,81 @@ class RecordingIT : RestTestClient() {
             val recordingId = "invalidRecordingId"
 
             val response = put<String>("/recording/$recordingId/complete", null)
+            response.statusCode shouldBe HttpStatus.NOT_FOUND
+        }
+
+        @Test
+        @Order(7)
+        @DisplayName("Update Recording Test")
+        fun `should return 200 when update recording`() {
+            val initialName = faker.funnyName.name()
+            val userId = IdGenerator.generateId("usr")
+            val entity =
+                RecordingFactory.createRecordingEntity(
+                    name = initialName,
+                    projectId = null,
+                    userId = userId,
+                )
+            recordingRepository.save(entity)
+
+            val newName = faker.ancient.god()
+            val request = RecordingFactory.createUpdateRecordingRequest(name = newName)
+
+            val response = put<String>("/recording/${entity.recordingId}", request, userId = userId)
+            response.statusCode shouldBe HttpStatus.OK
+
+            JSONObject(response.body).getJSONObject("data").let { data ->
+                data.getString("name") shouldBe newName
+                data.getString("recordingId") shouldBe entity.recordingId
+            }
+        }
+
+        @Test
+        @Order(8)
+        @DisplayName("Update Recording Blank Name Error Test")
+        fun `should return 400 when update recording`() {
+            val userId = IdGenerator.generateId("usr")
+            val entity = RecordingFactory.createRecordingEntity(projectId = null, userId = userId)
+            recordingRepository.save(entity)
+
+            val request = RecordingFactory.createUpdateRecordingRequest(name = "")
+
+            val response = put<String>("/recording/${entity.recordingId}", request, userId = userId)
+            response.statusCode shouldBe HttpStatus.BAD_REQUEST
+        }
+
+        @Test
+        @Order(9)
+        @DisplayName("Update Invalid Recording Error Test")
+        fun `should return 404 when update recording`() {
+            val recordingId = "invalidRecordingId"
+
+            val request = RecordingFactory.createUpdateRecordingRequest()
+
+            val response = put<String>("/recording/$recordingId", request)
+            response.statusCode shouldBe HttpStatus.NOT_FOUND
+        }
+
+        @Test
+        @Order(10)
+        @DisplayName("Delete Recording Test")
+        fun `should return 204 when delete recording`() {
+            val userId = IdGenerator.generateId("usr")
+            val entity = RecordingFactory.createRecordingEntity(projectId = null, userId = userId)
+            recordingRepository.save(entity)
+
+            val response =
+                delete<String>("/recording/${entity.recordingId}/delete", userId = userId)
+            response.statusCode shouldBe HttpStatus.NO_CONTENT
+        }
+
+        @Test
+        @Order(11)
+        @DisplayName("Delete Invalid Recording Error Test")
+        fun `should return 404 when delete recording`() {
+            val recordingId = "invalidRecordingId"
+
+            val response = delete<String>("/recording/$recordingId/delete")
             response.statusCode shouldBe HttpStatus.NOT_FOUND
         }
     }

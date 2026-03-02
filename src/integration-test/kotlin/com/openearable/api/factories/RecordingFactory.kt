@@ -2,6 +2,7 @@ package com.openearable.api.factories
 
 import com.openearable.api.common.model.util.IdGenerator
 import com.openearable.api.recording.model.entity.RecordingEntity
+import com.openearable.api.recording.model.http.UpdateRecordingRequest
 import com.openearable.api.recording.model.http.UploadRecordingRequest
 import com.openearable.api.storage.model.utils.S3KeyFactory
 import java.time.Instant
@@ -106,4 +107,7 @@ object RecordingFactory {
                     timestamp = Instant.now().minusSeconds(faker.random.nextLong(2000)),
                 ),
         )
+
+    fun createUpdateRecordingRequest(name: String = faker.lordOfTheRings.toString()) =
+        UpdateRecordingRequest(name = name)
 }
