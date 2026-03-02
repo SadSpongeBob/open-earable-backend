@@ -13,6 +13,7 @@ import io.kotest.matchers.collections.shouldBeIn
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import io.mockk.every
 import org.json.JSONObject
 import org.junit.jupiter.api.BeforeEach
@@ -169,6 +170,7 @@ class RecordingIT : RestTestClient() {
                     )
                 }
             every { storageClient.deleteFile(any()) } returns Unit
+            every { storageClient.copyFile(any(), any()) } returns Unit
         }
 
         @Test
@@ -372,6 +374,90 @@ class RecordingIT : RestTestClient() {
             val recordingId = "invalidRecordingId"
 
             val response = delete<String>("/recording/$recordingId/delete")
+            response.statusCode shouldBe HttpStatus.NOT_FOUND
+        }
+
+        @Test
+        @Order(12)
+        @DisplayName("Get Recording Test")
+        fun `should return 200 when get recording`() {
+            val userId = IdGenerator.generateId("usr")
+            val entity =
+                RecordingFactory.createRecordingEntity(
+                    userId = userId,
+                    projectId = null,
+                    uploadStatus = RecordingEntity.UploadStatus.COMPLETED,
+                )
+            recordingRepository.save(entity)
+
+            val response = get<String>("/recording/${entity.recordingId}", userId = userId)
+            response.statusCode shouldBe HttpStatus.OK
+            JSONObject(response.body).getJSONObject("data").let { data ->
+                data.getString("recordingId") shouldBe entity.recordingId
+                data.get("projectId") shouldBe null
+                data.getString("userId") shouldBe userId
+                data.get("videoUrl") shouldNotBe null
+            }
+        }
+
+        @Test
+        @Order(13)
+        @DisplayName("Get Invalid Recording Error Test")
+        fun `should return 404 when get recording`() {
+            val recordingId = "invalidRecordingId"
+            val response = get<String>("/recording/$recordingId")
+            response.statusCode shouldBe HttpStatus.NOT_FOUND
+        }
+
+        @Test
+        @Order(14)
+        @DisplayName("Duplicate Recording Test")
+        fun `should return 201 when duplicate recording`() {
+            val userId = IdGenerator.generateId("usr")
+            val entity =
+                RecordingFactory.createRecordingEntity(
+                    projectId = null,
+                    userId = userId,
+                    uploadStatus = RecordingEntity.UploadStatus.COMPLETED,
+                )
+            recordingRepository.save(entity)
+
+            val request =
+                RecordingFactory.createDuplicateRecordingRequest(
+                    recordingIds = listOf(entity.recordingId),
+                    projectId = null,
+                )
+
+            val response = post<String>("/recording/duplicate", request, userId = userId)
+            response.statusCode shouldBe HttpStatus.CREATED
+            JSONObject(response.body).getJSONArray("data").let { data ->
+                data.length() shouldBe 1
+                val duplicate = data.getJSONObject(0)
+                val recordingId =
+                    duplicate.getString("recordingId").also { it shouldNotBe entity.recordingId }
+                recordingRepository.findById(recordingId).isPresent shouldBe true
+                duplicate.get("projectId") shouldBe null
+                duplicate.getString("userId") shouldBe userId
+            }
+        }
+
+        @Test
+        @Order(15)
+        @DisplayName("Duplicate Recording Bad Request Error Test")
+        fun `should return 400 when duplicate recording`() {
+            val request =
+                RecordingFactory.createDuplicateRecordingRequest(recordingIds = listOf(""))
+            val response = post<String>("/recording/duplicate", request)
+            response.statusCode shouldBe HttpStatus.BAD_REQUEST
+        }
+
+        @Test
+        @Order(16)
+        @DisplayName("Duplicate Recording Invalid Project Error Test")
+        fun `should return 404 when duplicate recording`() {
+            val projectId = IdGenerator.generateId("prj")
+            val request = RecordingFactory.createDuplicateRecordingRequest(projectId = projectId)
+            val response = post<String>("/recording/duplicate", request)
             response.statusCode shouldBe HttpStatus.NOT_FOUND
         }
     }

@@ -2,6 +2,7 @@ package com.openearable.api.factories
 
 import com.openearable.api.common.model.util.IdGenerator
 import com.openearable.api.recording.model.entity.RecordingEntity
+import com.openearable.api.recording.model.http.DuplicateRecordingRequest
 import com.openearable.api.recording.model.http.UpdateRecordingRequest
 import com.openearable.api.recording.model.http.UploadRecordingRequest
 import com.openearable.api.storage.model.utils.S3KeyFactory
@@ -13,6 +14,7 @@ object RecordingFactory {
         userId: String = IdGenerator.generateId("usr"),
         name: String = faker.bigBangTheory.toString(),
         projectId: String? = IdGenerator.generateId("prj"),
+        uploadStatus: RecordingEntity.UploadStatus = RecordingEntity.UploadStatus.PENDING,
     ): RecordingEntity {
         val fileName = faker.file.toString()
         return RecordingEntity(
@@ -39,7 +41,7 @@ object RecordingFactory {
                 ),
             projectId = projectId,
             userId = userId,
-            uploadStatus = RecordingEntity.UploadStatus.PENDING,
+            uploadStatus = uploadStatus,
         )
     }
 
@@ -110,4 +112,9 @@ object RecordingFactory {
 
     fun createUpdateRecordingRequest(name: String = faker.lordOfTheRings.toString()) =
         UpdateRecordingRequest(name = name)
+
+    fun createDuplicateRecordingRequest(
+        recordingIds: List<String> = listOf(IdGenerator.generateId("rcd")),
+        projectId: String? = null,
+    ) = DuplicateRecordingRequest(recordingIds = recordingIds, projectId = projectId)
 }
