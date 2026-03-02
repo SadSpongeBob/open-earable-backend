@@ -7,6 +7,7 @@ import com.openearable.api.infrastructure.RestTestClient
 import com.openearable.api.recording.interfaces.out.RecordingRepository
 import com.openearable.api.recording.model.entity.RecordingEntity
 import com.openearable.api.storage.interfaces.out.StorageClient
+import com.openearable.api.storage.model.dto.FileMetadata
 import com.openearable.api.storage.model.dto.PresignedPut
 import io.kotest.matchers.collections.shouldBeIn
 import io.kotest.matchers.collections.shouldContain
@@ -129,6 +130,30 @@ class RecordingIT : RestTestClient() {
     @Order(2)
     @DisplayName("Controller Test")
     inner class ControllerTest {
+        private fun mockMetadata(entity: RecordingEntity) {
+            every { storageClient.getFileMetadata(entity.video.key) } returns
+                FileMetadata(
+                    contentType = entity.video.contentType.mime,
+                    sizeBytes = entity.video.sizeBytes,
+                )
+
+            entity.sensors.forEach { sensor ->
+                every { storageClient.getFileMetadata(sensor.file.key) } returns
+                    FileMetadata(
+                        contentType = sensor.file.contentType.mime,
+                        sizeBytes = sensor.file.sizeBytes,
+                    )
+            }
+
+            entity.thumbnailKey?.let { key ->
+                every { storageClient.getFileMetadata(key) } returns
+                    FileMetadata(
+                        contentType = RecordingEntity.ContentType.JPEG.mime,
+                        sizeBytes = faker.random.nextLong(1_000_000L),
+                    )
+            }
+        }
+
         @BeforeEach
         fun mockStorage() {
             every { storageClient.generateGetUrl(any(), any()) } returns faker.internet.domain()
@@ -232,6 +257,46 @@ class RecordingIT : RestTestClient() {
             val request = RecordingFactory.createUploadRequest(name = name, projectId = null)
             val response = post<String>("/recording", request, userId = userId)
             response.statusCode shouldBe HttpStatus.CONFLICT
+        }
+
+        @Test
+        @Order(5)
+        @DisplayName("Complete Recording Upload Test")
+        fun `should return 200 when complete upload`() {
+            val name = faker.funnyName.name()
+            val userId = IdGenerator.generateId("usr")
+            val entity =
+                RecordingFactory.createRecordingEntity(
+                    name = name,
+                    projectId = null,
+                    userId = userId,
+                )
+            recordingRepository.save(entity)
+
+            mockMetadata(entity = entity)
+
+            val response =
+                put<String>("/recording/${entity.recordingId}/complete", null, userId = userId)
+            response.statusCode shouldBe HttpStatus.OK
+
+            JSONObject(response.body).getJSONObject("data").let { data ->
+                data.getString("recordingId") shouldBe entity.recordingId
+                data.getString("name") shouldBe name
+                data.getString("userId") shouldBe userId
+                data.get("projectId") shouldBe null
+                data.getString("uploadStatus") shouldBe
+                    RecordingEntity.UploadStatus.COMPLETED.toString()
+            }
+        }
+
+        @Test
+        @Order(6)
+        @DisplayName("Complete Invalid Recording Upload Error Test")
+        fun `should return 404 when complete upload`() {
+            val recordingId = "invalidRecordingId"
+
+            val response = put<String>("/recording/$recordingId/complete", null)
+            response.statusCode shouldBe HttpStatus.NOT_FOUND
         }
     }
 }
