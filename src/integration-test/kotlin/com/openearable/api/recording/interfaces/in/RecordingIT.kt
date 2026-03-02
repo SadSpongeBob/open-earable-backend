@@ -1,12 +1,20 @@
 package com.openearable.api.recording.interfaces.`in`
 
+import com.ninjasquad.springmockk.MockkBean
 import com.openearable.api.common.model.util.IdGenerator
 import com.openearable.api.factories.RecordingFactory
 import com.openearable.api.infrastructure.RestTestClient
 import com.openearable.api.recording.interfaces.out.RecordingRepository
+import com.openearable.api.recording.model.entity.RecordingEntity
+import com.openearable.api.storage.interfaces.out.StorageClient
+import com.openearable.api.storage.model.dto.PresignedPut
+import io.kotest.matchers.collections.shouldBeIn
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
+import io.mockk.every
+import org.json.JSONObject
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.ClassOrderer
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.MethodOrderer
@@ -16,11 +24,14 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestClassOrder
 import org.junit.jupiter.api.TestMethodOrder
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.http.HttpStatus
 
 @TestClassOrder(ClassOrderer.OrderAnnotation::class)
 @DisplayName("Recording Module Integration Tester")
 class RecordingIT : RestTestClient() {
     @Autowired private lateinit var recordingRepository: RecordingRepository
+
+    @MockkBean @Autowired private lateinit var storageClient: StorageClient
 
     @Nested
     @TestMethodOrder(MethodOrderer.OrderAnnotation::class)
@@ -110,6 +121,117 @@ class RecordingIT : RestTestClient() {
             recordingRepository.delete(recordingEntity)
 
             recordingRepository.findById(recordingEntity.recordingId).isPresent shouldBe false
+        }
+    }
+
+    @Nested
+    @TestMethodOrder(MethodOrderer.OrderAnnotation::class)
+    @Order(2)
+    @DisplayName("Controller Test")
+    inner class ControllerTest {
+        @BeforeEach
+        fun mockStorage() {
+            every { storageClient.generateGetUrl(any(), any()) } returns faker.internet.domain()
+            every { storageClient.generatePutUrl(any(), any()) } answers
+                {
+                    val key = firstArg<String>()
+                    val contentType = secondArg<RecordingEntity.ContentType>()
+
+                    PresignedPut(
+                        url = faker.internet.domain(),
+                        requiredHeaders = mapOf("Content-Type" to contentType.mime),
+                        key = key,
+                    )
+                }
+        }
+
+        @Test
+        @Order(1)
+        @DisplayName("Get All Recordings Test")
+        fun `should return 200 when get all recordings`() {
+            val userId = IdGenerator.generateId("usr")
+
+            val first = RecordingFactory.createRecordingEntity(userId = userId, projectId = null)
+            val second = RecordingFactory.createRecordingEntity(userId = userId, projectId = null)
+            val hasProjectId = RecordingFactory.createRecordingEntity(userId = userId)
+
+            recordingRepository.save(first)
+            recordingRepository.save(second)
+            recordingRepository.save(hasProjectId)
+
+            val result = get<String>("/recording", userId = userId)
+            result.statusCode shouldBe HttpStatus.OK
+            JSONObject(result.body).getJSONArray("data").let { data ->
+                data.length() shouldBe 2
+                data.getJSONObject(0).getString("recordingId") shouldBeIn
+                    (listOf(first.recordingId, second.recordingId))
+                data.getJSONObject(1).getString("recordingId") shouldBeIn
+                    (listOf(first.recordingId, second.recordingId))
+            }
+        }
+
+        @Test
+        @Order(2)
+        @DisplayName("Start Recording Upload Test")
+        fun `should return 201 when start upload`() {
+            val name = faker.funnyName.name()
+            val request = RecordingFactory.createUploadRequest(name = name, projectId = null)
+
+            val response = post<String>("/recording", request)
+            response.statusCode shouldBe HttpStatus.CREATED
+            JSONObject(response.body).getJSONObject("data").let { data ->
+                data.get("projectId") shouldBe null
+                data.getString("name") shouldBe name
+                val recordingId = data.getString("recordingId")
+                recordingRepository.findById(recordingId).isPresent shouldBe true
+            }
+        }
+
+        @Test
+        @Order(3)
+        @DisplayName("Start Invalid Recording Upload Error Test")
+        fun `should return 400 when start recording upload`() {
+            // Too big sensor size
+            val largeSensors = listOf(RecordingFactory.createSensorRequest(size = 100_000_000L))
+            val largeSensorRequest = RecordingFactory.createUploadRequest(sensors = largeSensors)
+
+            val largeSensorResponse = post<String>("/recording", largeSensorRequest)
+            largeSensorResponse.statusCode shouldBe HttpStatus.BAD_REQUEST
+
+            // Too big video size
+            val videoRequest = RecordingFactory.createUploadRequest(size = 5_000_000_000L)
+            val videoResponse = post<String>("/recording", videoRequest)
+            videoResponse.statusCode shouldBe HttpStatus.BAD_REQUEST
+
+            // Invalid indices
+            val invalidSensors =
+                listOf(
+                    RecordingFactory.createSensorRequest(index = 0),
+                    RecordingFactory.createSensorRequest(index = 0),
+                )
+            val invalidSensorRequest =
+                RecordingFactory.createUploadRequest(sensors = invalidSensors)
+            val invalidSensorResponse = post<String>("/recording", invalidSensorRequest)
+            invalidSensorResponse.statusCode shouldBe HttpStatus.BAD_REQUEST
+        }
+
+        @Test
+        @Order(4)
+        @DisplayName("Start Conflicting Recording Upload Error Test")
+        fun `should return 409 when start recording upload`() {
+            val name = faker.funnyName.name()
+            val userId = IdGenerator.generateId("usr")
+            val entity =
+                RecordingFactory.createRecordingEntity(
+                    name = name,
+                    projectId = null,
+                    userId = userId,
+                )
+            recordingRepository.save(entity)
+
+            val request = RecordingFactory.createUploadRequest(name = name, projectId = null)
+            val response = post<String>("/recording", request, userId = userId)
+            response.statusCode shouldBe HttpStatus.CONFLICT
         }
     }
 }

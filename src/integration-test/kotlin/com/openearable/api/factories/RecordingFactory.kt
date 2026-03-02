@@ -2,6 +2,7 @@ package com.openearable.api.factories
 
 import com.openearable.api.common.model.util.IdGenerator
 import com.openearable.api.recording.model.entity.RecordingEntity
+import com.openearable.api.recording.model.http.UploadRecordingRequest
 import com.openearable.api.storage.model.utils.S3KeyFactory
 import java.time.Instant
 
@@ -11,55 +12,98 @@ object RecordingFactory {
         userId: String = IdGenerator.generateId("usr"),
         name: String = faker.bigBangTheory.toString(),
         projectId: String? = IdGenerator.generateId("prj"),
-    ) =
-        RecordingEntity(
+    ): RecordingEntity {
+        val fileName = faker.file.toString()
+        return RecordingEntity(
             recordingId = recordingId,
             name = name,
             thumbnailKey = S3KeyFactory.imageKey(userId = userId, filename = "thumbnail"),
             video =
                 RecordingEntity.File(
-                    filename = "video",
+                    filename = fileName,
                     key =
                         S3KeyFactory.videoKey(
                             userId = userId,
                             recordingId = recordingId,
-                            filename = "video",
+                            filename = fileName,
                         ),
                     timestamp = Instant.now().minusSeconds(faker.random.nextLong(2000)),
                     contentType = RecordingEntity.ContentType.MP4,
-                    sizeBytes = faker.random.nextLong(),
+                    sizeBytes = faker.random.nextLong(2000000000),
                 ),
             sensors =
                 listOf(
-                    createSensor(recordingId = recordingId, userId = userId),
-                    createSensor(recordingId = recordingId, userId = userId),
+                    createSensor(recordingId = recordingId, userId = userId, index = 0),
+                    createSensor(recordingId = recordingId, userId = userId, index = 1),
                 ),
             projectId = projectId,
             userId = userId,
             uploadStatus = RecordingEntity.UploadStatus.PENDING,
         )
+    }
 
     fun createSensor(
         recordingId: String = IdGenerator.generateId("rcd"),
         userId: String = IdGenerator.generateId("usr"),
-    ) =
-        RecordingEntity.Sensor(
+        index: Int = faker.random.nextInt(0, 10),
+    ): RecordingEntity.Sensor {
+        val fileName = faker.file.toString()
+        return RecordingEntity.Sensor(
             sensorId = IdGenerator.generateId("sns"),
-            sensorIndex = faker.random.nextInt(0, 10),
+            sensorIndex = index,
             name = faker.bigBangTheory.toString(),
             type = RecordingEntity.SensorType.HEART_RATE,
             file =
                 RecordingEntity.File(
-                    filename = "video",
+                    filename = fileName,
                     key =
                         S3KeyFactory.sensorKey(
                             userId = userId,
                             recordingId = recordingId,
-                            filename = "video",
+                            filename = fileName,
                         ),
                     timestamp = Instant.now().minusSeconds(faker.random.nextLong(2000)),
                     contentType = RecordingEntity.ContentType.JSON,
-                    sizeBytes = faker.random.nextLong(),
+                    sizeBytes = faker.random.nextLong(50000000),
+                ),
+        )
+    }
+
+    fun createUploadRequest(
+        name: String = faker.lordOfTheRings.toString(),
+        projectId: String? = IdGenerator.generateId("prj"),
+        sensors: List<UploadRecordingRequest.SensorRequest> =
+            listOf(createSensorRequest(index = 0), createSensorRequest(index = 1)),
+        size: Long = faker.random.nextLong(2000000000),
+    ) =
+        UploadRecordingRequest(
+            name = name,
+            video =
+                UploadRecordingRequest.FileRequest(
+                    filename = faker.file.toString(),
+                    contentType = RecordingEntity.ContentType.MP4,
+                    sizeBytes = size,
+                    timestamp = Instant.now().minusSeconds(faker.random.nextLong(2000)),
+                ),
+            sensors = sensors,
+            projectId = projectId,
+            thumbnailContent = RecordingEntity.ContentType.JPEG,
+        )
+
+    fun createSensorRequest(
+        size: Long = faker.random.nextLong(50000000),
+        index: Int = faker.random.nextInt(0, 10),
+    ) =
+        UploadRecordingRequest.SensorRequest(
+            sensorIndex = index,
+            name = faker.lordOfTheRings.toString(),
+            type = RecordingEntity.SensorType.HEART_RATE,
+            file =
+                UploadRecordingRequest.FileRequest(
+                    filename = faker.file.toString(),
+                    contentType = RecordingEntity.ContentType.JSON,
+                    sizeBytes = size,
+                    timestamp = Instant.now().minusSeconds(faker.random.nextLong(2000)),
                 ),
         )
 }
