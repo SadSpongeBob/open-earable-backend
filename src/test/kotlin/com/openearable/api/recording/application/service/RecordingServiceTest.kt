@@ -1,0 +1,278 @@
+package com.openearable.api.recording.application.service
+
+import com.openearable.api.common.BaseServiceTest
+import com.openearable.api.common.factory.ProjectFactory
+import com.openearable.api.common.factory.RecordingFactory
+import com.openearable.api.common.model.error.ResourceError
+import com.openearable.api.common.model.util.IdGenerator
+import com.openearable.api.project.interfaces.out.ProjectRepository
+import com.openearable.api.recording.interfaces.out.RecordingRepository
+import com.openearable.api.recording.model.entity.RecordingEntity
+import com.openearable.api.storage.interfaces.out.StorageClient
+import com.openearable.api.storage.model.dto.PresignedPut
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
+import io.kotest.matchers.types.shouldBeInstanceOf
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.verify
+import java.util.*
+import org.junit.jupiter.api.ClassOrderer
+import org.junit.jupiter.api.DisplayName
+import org.junit.jupiter.api.MethodOrderer
+import org.junit.jupiter.api.Nested
+import org.junit.jupiter.api.Order
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestClassOrder
+import org.junit.jupiter.api.TestMethodOrder
+
+@TestClassOrder(ClassOrderer.OrderAnnotation::class)
+@DisplayName("Recording Service Unit Tests")
+class RecordingServiceTest : BaseServiceTest() {
+    private val storageClient = mockk<StorageClient>()
+    private val recordingRepository = mockk<RecordingRepository>()
+    private val projectRepository = mockk<ProjectRepository>()
+
+    private val recordingService =
+        RecordingService(storageClient, recordingRepository, projectRepository)
+
+    @Nested
+    @TestMethodOrder(MethodOrderer.OrderAnnotation::class)
+    @Order(1)
+    @DisplayName("Start Recording Upload Tests")
+    inner class StartUploadTests {
+        private fun setupSuccessfulUploadMocks(userId: String) {
+            val project = ProjectFactory.createProjectEntity(ownerId = userId)
+            every { projectRepository.findById(any()) } returns Optional.of(project)
+
+            every { projectRepository.save(any()) } answers { firstArg() }
+
+            every { recordingRepository.existsByNameAndProjectId(any(), any()) } returns false
+            every {
+                recordingRepository.existsByNameAndUserIdAndProjectIdIsNull(any(), any())
+            } returns false
+            every { storageClient.generatePutUrl(any(), any()) } answers
+                {
+                    val key = firstArg<String>()
+                    val contentType = secondArg<RecordingEntity.ContentType>()
+
+                    PresignedPut(
+                        url = "https://example.com/upload",
+                        requiredHeaders = mapOf("Content-Type" to contentType.mime),
+                        key = key,
+                    )
+                }
+            every { recordingRepository.save(any()) } answers { firstArg() }
+        }
+
+        @Test
+        @Order(1)
+        @DisplayName("Should successfully upload recording")
+        fun `should return recording when upload`() {
+            val userId = IdGenerator.generateId("usr")
+            setupSuccessfulUploadMocks(userId = userId)
+
+            val name = faker.funnyName.name()
+            val sensors =
+                listOf(
+                    RecordingFactory.createSensorRequest(index = 0),
+                    RecordingFactory.createSensorRequest(index = 1),
+                )
+            val request =
+                RecordingFactory.createUploadRequest(
+                    name = name,
+                    projectId = null,
+                    sensors = sensors,
+                    thumbnailContent = RecordingEntity.ContentType.JPEG,
+                )
+
+            val result = recordingService.startUpload(request, userId)
+            result.isRight() shouldBe true
+            val response = result.getOrNull()
+            response shouldNotBe null
+            response!!.projectId shouldBe null
+            response.name shouldBe name
+            response.sensorUploads.size shouldBe 2
+            response.thumbnailUpload shouldNotBe null
+
+            verify(exactly = 0) { projectRepository.findById(any()) }
+            verify(exactly = 1) {
+                recordingRepository.existsByNameAndUserIdAndProjectIdIsNull(name, userId)
+            }
+            verify(exactly = 4) { storageClient.generatePutUrl(any(), any()) }
+            verify(exactly = 1) { recordingRepository.save(any()) }
+        }
+
+        @Test
+        @Order(2)
+        @DisplayName("Should successfully upload recording without sensor")
+        fun `should return recording when upload without sensor`() {
+            val userId = IdGenerator.generateId("usr")
+            setupSuccessfulUploadMocks(userId = userId)
+
+            val request =
+                RecordingFactory.createUploadRequest(
+                    projectId = null,
+                    sensors = emptyList(),
+                    thumbnailContent = RecordingEntity.ContentType.JPEG,
+                )
+
+            val result = recordingService.startUpload(request, userId)
+            result.isRight() shouldBe true
+            val response = result.getOrNull()
+            response shouldNotBe null
+            response!!.sensorUploads.size shouldBe 0
+
+            verify(exactly = 2) { storageClient.generatePutUrl(any(), any()) }
+            verify(exactly = 1) { recordingRepository.save(any()) }
+        }
+
+        @Test
+        @Order(3)
+        @DisplayName("Should successfully upload recording without thumbnail")
+        fun `should return recording when upload without thumbnail`() {
+            val userId = IdGenerator.generateId("usr")
+            setupSuccessfulUploadMocks(userId = userId)
+
+            val request =
+                RecordingFactory.createUploadRequest(
+                    projectId = null,
+                    sensors = emptyList(),
+                    thumbnailContent = null,
+                )
+
+            val result = recordingService.startUpload(request, userId)
+            result.isRight() shouldBe true
+            val response = result.getOrNull()
+            response shouldNotBe null
+            response!!.thumbnailUpload shouldBe null
+
+            verify(exactly = 1) { storageClient.generatePutUrl(any(), any()) }
+            verify(exactly = 1) { recordingRepository.save(any()) }
+        }
+
+        @Test
+        @Order(4)
+        @DisplayName("Should successfully upload recording with project")
+        fun `should return recording when upload with project`() {
+            val userId = IdGenerator.generateId("usr")
+            setupSuccessfulUploadMocks(userId = userId)
+
+            val projectId = IdGenerator.generateId("prj")
+
+            val name = faker.funnyName.name()
+            val sensors =
+                listOf(
+                    RecordingFactory.createSensorRequest(index = 0),
+                    RecordingFactory.createSensorRequest(index = 1),
+                )
+            val request =
+                RecordingFactory.createUploadRequest(
+                    name = name,
+                    projectId = projectId,
+                    sensors = sensors,
+                    thumbnailContent = RecordingEntity.ContentType.JPEG,
+                )
+
+            val result = recordingService.startUpload(request, userId)
+            result.isRight() shouldBe true
+            val response = result.getOrNull()
+            response shouldNotBe null
+            response!!.projectId shouldBe projectId
+            response.name shouldBe name
+            response.sensorUploads.size shouldBe 2
+            response.thumbnailUpload shouldNotBe null
+
+            verify(exactly = 1) { projectRepository.findById(any()) }
+            verify(exactly = 1) { recordingRepository.existsByNameAndProjectId(name, projectId) }
+            verify(exactly = 4) { storageClient.generatePutUrl(any(), any()) }
+            verify(exactly = 1) { projectRepository.save(any()) }
+            verify(exactly = 1) { recordingRepository.save(any()) }
+        }
+
+        @Test
+        @Order(5)
+        @DisplayName("Should error when upload conflicting recording")
+        fun `should return error when upload conflict`() {
+            val userId = IdGenerator.generateId("usr")
+            val name = faker.funnyName.name()
+
+            every {
+                recordingRepository.existsByNameAndUserIdAndProjectIdIsNull(name, userId)
+            } returns true
+            val request = RecordingFactory.createUploadRequest(name = name, projectId = null)
+
+            val result = recordingService.startUpload(request, userId)
+            result.isLeft() shouldBe true
+            result.leftOrNull().shouldBeInstanceOf<ResourceError.ConflictError>()
+
+            verify(exactly = 1) {
+                recordingRepository.existsByNameAndUserIdAndProjectIdIsNull(name, userId)
+            }
+            verify(exactly = 0) { storageClient.generatePutUrl(any(), any()) }
+            verify(exactly = 0) { recordingRepository.save(any()) }
+        }
+
+        @Test
+        @Order(6)
+        @DisplayName("Should error when storage client fails")
+        fun `should return error when storage client fails`() {
+            val userId = IdGenerator.generateId("usr")
+
+            every {
+                recordingRepository.existsByNameAndUserIdAndProjectIdIsNull(any(), any())
+            } returns false
+            every { storageClient.generatePutUrl(any(), any()) } throws
+                RuntimeException("Presign Failed")
+
+            val request = RecordingFactory.createUploadRequest(projectId = null)
+
+            val result = recordingService.startUpload(request, userId)
+            result.isLeft() shouldBe true
+            result.leftOrNull().shouldBeInstanceOf<ResourceError.InternalError>()
+
+            verify(exactly = 1) { storageClient.generatePutUrl(any(), any()) }
+            verify(exactly = 0) { recordingRepository.save(any()) }
+        }
+
+        @Test
+        @Order(7)
+        @DisplayName("Should error when project not found")
+        fun `should return error when project not found`() {
+            val projectId = "invalidProjectId"
+
+            every { projectRepository.findById(projectId) } returns Optional.empty()
+
+            val request = RecordingFactory.createUploadRequest(projectId = projectId)
+            val result = recordingService.startUpload(request, IdGenerator.generateId("usr"))
+            result.isLeft() shouldBe true
+            result.leftOrNull().shouldBeInstanceOf<ResourceError.NotFoundError>()
+            verify(exactly = 1) { projectRepository.findById(projectId) }
+            verify(exactly = 0) { recordingRepository.existsByNameAndProjectId(any(), any()) }
+            verify(exactly = 0) { projectRepository.save(any()) }
+            verify(exactly = 0) { storageClient.generatePutUrl(any(), any()) }
+            verify(exactly = 0) { recordingRepository.save(any()) }
+        }
+
+        @Test
+        @Order(8)
+        @DisplayName("Should error when upload conflicting recording with project")
+        fun `should return error when upload conflict with project`() {
+            val name = faker.funnyName.name()
+            val userId = IdGenerator.generateId("usr")
+            val projectId = IdGenerator.generateId("prj")
+
+            setupSuccessfulUploadMocks(userId = userId)
+            every { recordingRepository.existsByNameAndProjectId(name, projectId) } returns true
+
+            val request = RecordingFactory.createUploadRequest(name = name, projectId = projectId)
+            val result = recordingService.startUpload(request, userId)
+            result.isLeft() shouldBe true
+            result.leftOrNull().shouldBeInstanceOf<ResourceError.ConflictError>()
+            verify(exactly = 1) { recordingRepository.existsByNameAndProjectId(any(), any()) }
+            verify(exactly = 0) { projectRepository.save(any()) }
+            verify(exactly = 0) { storageClient.generatePutUrl(any(), any()) }
+            verify(exactly = 0) { recordingRepository.save(any()) }
+        }
+    }
+}
