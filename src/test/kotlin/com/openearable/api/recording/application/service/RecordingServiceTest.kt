@@ -304,7 +304,7 @@ class RecordingServiceTest : BaseServiceTest() {
 
         @Test
         @Order(1)
-        @DisplayName("Should successfully complete upload test")
+        @DisplayName("Should successfully complete upload")
         fun `should return recording when complete upload`() {
             val userId = IdGenerator.generateId("usr")
             val recordingId = IdGenerator.generateId("rcd")
@@ -347,7 +347,7 @@ class RecordingServiceTest : BaseServiceTest() {
 
         @Test
         @Order(2)
-        @DisplayName("Should successfully complete upload without sensor test")
+        @DisplayName("Should successfully complete upload without sensor")
         fun `should return recording when complete upload without sensor`() {
             val userId = IdGenerator.generateId("usr")
             val recordingId = IdGenerator.generateId("rcd")
@@ -373,7 +373,7 @@ class RecordingServiceTest : BaseServiceTest() {
 
         @Test
         @Order(3)
-        @DisplayName("Should successfully complete upload without thumbnail test")
+        @DisplayName("Should successfully complete upload without thumbnail")
         fun `should return recording when complete upload without thumbnail`() {
             val userId = IdGenerator.generateId("usr")
             val recordingId = IdGenerator.generateId("rcd")
@@ -395,6 +395,133 @@ class RecordingServiceTest : BaseServiceTest() {
             response!!.uploadStatus shouldBe RecordingEntity.UploadStatus.COMPLETED
 
             verify(exactly = 0) { storageClient.generateGetUrl(any()) }
+        }
+
+        @Test
+        @Order(4)
+        @DisplayName("Should error when complete invalid upload")
+        fun `should return error when complete invalid upload`() {
+            val recordingId = "invalidRecordingId"
+
+            every { recordingRepository.findById(recordingId) } returns Optional.empty()
+
+            val result = recordingService.completeUpload(recordingId, IdGenerator.generateId("usr"))
+            result.isLeft() shouldBe true
+            result.leftOrNull().shouldBeInstanceOf<ResourceError.NotFoundError>()
+
+            verify(exactly = 1) { recordingRepository.findById(recordingId) }
+            verify(exactly = 0) { storageClient.getFileMetadata(any()) }
+            verify(exactly = 0) { storageClient.generateGetUrl(any()) }
+            verify(exactly = 0) { recordingRepository.save(any()) }
+        }
+
+        @Test
+        @Order(5)
+        @DisplayName("Should error when complete invalid user")
+        fun `should return error when complete invalid user`() {
+            val userId = IdGenerator.generateId("usr")
+            val recordingId = IdGenerator.generateId("rcd")
+
+            val recording =
+                RecordingFactory.createRecordingEntity(
+                    recordingId = recordingId,
+                    userId = IdGenerator.generateId("usr"),
+                )
+
+            every { recordingRepository.findById(recordingId) } returns Optional.of(recording)
+
+            val result = recordingService.completeUpload(recordingId, userId)
+            result.isLeft() shouldBe true
+            result.leftOrNull().shouldBeInstanceOf<ResourceError.NotAllowedError>()
+
+            verify(exactly = 0) { storageClient.getFileMetadata(any()) }
+            verify(exactly = 0) { storageClient.generateGetUrl(any()) }
+            verify(exactly = 0) { recordingRepository.save(any()) }
+        }
+
+        @Test
+        @Order(6)
+        @DisplayName("Should error when complete incomplete video")
+        fun `should return error when complete incomplete video`() {
+            val userId = IdGenerator.generateId("usr")
+            val recordingId = IdGenerator.generateId("rcd")
+
+            val recording =
+                RecordingFactory.createRecordingEntity(
+                    recordingId = recordingId,
+                    userId = userId,
+                    uploadStatus = RecordingEntity.UploadStatus.PENDING,
+                )
+
+            every { recordingRepository.findById(recordingId) } returns Optional.of(recording)
+            every { storageClient.getFileMetadata(recording.video.key) } returns
+                FileMetadata(contentType = recording.video.contentType.mime, sizeBytes = 0)
+            every { recordingRepository.save(any()) } returns recording
+
+            val result = recordingService.completeUpload(recordingId, userId)
+            result.isLeft() shouldBe true
+            result.leftOrNull().shouldBeInstanceOf<ResourceError.BadRequestError>()
+
+            verify(exactly = 1) { storageClient.getFileMetadata(any()) }
+            verify(exactly = 0) { storageClient.generateGetUrl(any()) }
+            verify(exactly = 1) { recordingRepository.save(any()) }
+        }
+
+        @Test
+        @Order(7)
+        @DisplayName("Should error when complete incomplete sensor")
+        fun `should return error when complete incomplete sensor`() {
+            val userId = IdGenerator.generateId("usr")
+            val recordingId = IdGenerator.generateId("rcd")
+
+            val sensor =
+                RecordingFactory.createSensor(recordingId = recordingId, userId = userId, index = 0)
+            val recording =
+                RecordingFactory.createRecordingEntity(
+                    recordingId = recordingId,
+                    userId = userId,
+                    sensors = listOf(sensor),
+                    uploadStatus = RecordingEntity.UploadStatus.PENDING,
+                )
+
+            every { recordingRepository.findById(recordingId) } returns Optional.of(recording)
+            every { storageClient.getFileMetadata(recording.video.key) } returns
+                FileMetadata(
+                    contentType = recording.video.contentType.mime,
+                    sizeBytes = recording.video.sizeBytes,
+                )
+            every { storageClient.getFileMetadata(sensor.file.key) } returns
+                FileMetadata(contentType = sensor.file.contentType.mime, sizeBytes = 0)
+            every { recordingRepository.save(any()) } returns recording
+
+            val result = recordingService.completeUpload(recordingId, userId)
+            result.isLeft() shouldBe true
+            result.leftOrNull().shouldBeInstanceOf<ResourceError.BadRequestError>()
+
+            verify(exactly = 2) { storageClient.getFileMetadata(any()) }
+            verify(exactly = 0) { storageClient.generateGetUrl(any()) }
+            verify(exactly = 1) { recordingRepository.save(any()) }
+        }
+
+        @Test
+        @Order(8)
+        @DisplayName("Should error when storage client fails")
+        fun `should return error when storage client fails`() {
+            val userId = IdGenerator.generateId("usr")
+            val recordingId = IdGenerator.generateId("rcd")
+
+            val recording =
+                RecordingFactory.createRecordingEntity(
+                    recordingId = recordingId,
+                    userId = userId,
+                    uploadStatus = RecordingEntity.UploadStatus.PENDING,
+                )
+            setupSuccessfulUploadMocks(recording = recording)
+            every { storageClient.generateGetUrl(any()) } throws RuntimeException("Get-URL generation failed")
+
+            val result = recordingService.completeUpload(recordingId, userId)
+            result.isLeft() shouldBe true
+            result.leftOrNull().shouldBeInstanceOf<ResourceError.InternalError>()
         }
     }
 }
