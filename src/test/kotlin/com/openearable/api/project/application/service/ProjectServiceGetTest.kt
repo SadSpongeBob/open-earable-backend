@@ -2,6 +2,7 @@ package com.openearable.api.project.application.service
 
 import com.openearable.api.common.BaseServiceTest
 import com.openearable.api.common.TestDataFactory
+import com.openearable.api.common.model.error.ResourceError
 import com.openearable.api.common.model.util.IdGenerator
 import com.openearable.api.project.interfaces.out.ProjectRepository
 import com.openearable.api.project.model.entity.ProjectEntity
@@ -10,6 +11,7 @@ import com.openearable.api.storage.interfaces.out.StorageClient
 import com.openearable.api.user.interfaces.out.UserRepository
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
+import io.kotest.matchers.types.shouldBeInstanceOf
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -331,6 +333,104 @@ class ProjectServiceGetTest : BaseServiceTest() {
             dto?.recordings?.size shouldBe 1
             dto?.recordings?.first()?.thumbnailUrl shouldBe null
             dto?.recordings?.first()?.recordingId shouldBe recordingId
+        }
+    }
+
+    // ==================== Exception Handling Tests ====================
+
+    @Nested
+    @DisplayName("Exception Handling")
+    inner class ExceptionHandling {
+
+        @Test
+        @DisplayName("Should return InternalError when getAllProjects throws exception")
+        fun testGetAllProjectsThrowsException() {
+            // Arrange
+            val userId = IdGenerator.generateId("usr")
+            every { projectRepository.findAllByUserId(userId) } throws RuntimeException("Database unavailable")
+
+            // Act
+            val result = projectService.getAllProjects(userId)
+
+            // Assert
+            result.isLeft() shouldBe true
+            result.leftOrNull().shouldBeInstanceOf<ResourceError.InternalError>()
+        }
+
+        @Test
+        @DisplayName("Should return InternalError when getProject findById throws exception")
+        fun testGetProjectFindByIdThrowsException() {
+            // Arrange
+            val projectId = IdGenerator.generateId("prj")
+            every { projectRepository.findById(projectId) } throws RuntimeException("Database connection failed")
+
+            // Act
+            val result = projectService.getProject(projectId)
+
+            // Assert
+            result.isLeft() shouldBe true
+            result.leftOrNull().shouldBeInstanceOf<ResourceError.InternalError>()
+        }
+
+        @Test
+        @DisplayName("Should return InternalError when getProject recording fetch throws exception")
+        fun testGetProjectRecordingFetchThrowsException() {
+            // Arrange
+            val userId = IdGenerator.generateId("usr")
+            val projectId = IdGenerator.generateId("prj")
+            val recordingId = IdGenerator.generateId("rcd")
+            val project = TestDataFactory.createProject(
+                projectId = projectId,
+                ownerId = userId,
+                recordingIds = listOf(recordingId),
+            )
+
+            every { projectRepository.findById(projectId) } returns Optional.of(project)
+            every { recordingRepository.findAllById(listOf(recordingId)) } throws RuntimeException("Recording fetch failed")
+
+            // Act
+            val result = projectService.getProject(projectId)
+
+            // Assert
+            result.isLeft() shouldBe true
+            result.leftOrNull().shouldBeInstanceOf<ResourceError.InternalError>()
+        }
+
+        @Test
+        @DisplayName("Should return InternalError when getProjectUsers findById throws exception")
+        fun testGetProjectUsersFindByIdThrowsException() {
+            // Arrange
+            val projectId = IdGenerator.generateId("prj")
+            every { projectRepository.findById(projectId) } throws RuntimeException("Database error")
+
+            // Act
+            val result = projectService.getProjectUsers(projectId)
+
+            // Assert
+            result.isLeft() shouldBe true
+            result.leftOrNull().shouldBeInstanceOf<ResourceError.InternalError>()
+        }
+
+        @Test
+        @DisplayName("Should return InternalError when getProjectUsers userRepository throws exception")
+        fun testGetProjectUsersUserFetchThrowsException() {
+            // Arrange
+            val projectId = IdGenerator.generateId("prj")
+            val userId = IdGenerator.generateId("usr")
+            val project = TestDataFactory.createProject(
+                projectId = projectId,
+                ownerId = userId,
+            )
+
+            every { projectRepository.findById(projectId) } returns Optional.of(project)
+            every { userRepository.findById(userId) } throws RuntimeException("User fetch failed")
+
+            // Act
+            val result = projectService.getProjectUsers(projectId)
+
+            // Assert
+            result.isLeft() shouldBe true
+            result.leftOrNull().shouldBeInstanceOf<ResourceError.InternalError>()
         }
     }
 }
