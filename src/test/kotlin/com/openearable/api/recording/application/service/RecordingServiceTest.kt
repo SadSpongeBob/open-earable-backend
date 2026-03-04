@@ -9,7 +9,9 @@ import com.openearable.api.project.interfaces.out.ProjectRepository
 import com.openearable.api.recording.interfaces.out.RecordingRepository
 import com.openearable.api.recording.model.entity.RecordingEntity
 import com.openearable.api.storage.interfaces.out.StorageClient
+import com.openearable.api.storage.model.dto.FileMetadata
 import com.openearable.api.storage.model.dto.PresignedPut
+import com.openearable.api.storage.model.utils.S3KeyFactory
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.types.shouldBeInstanceOf
@@ -273,6 +275,126 @@ class RecordingServiceTest : BaseServiceTest() {
             verify(exactly = 0) { projectRepository.save(any()) }
             verify(exactly = 0) { storageClient.generatePutUrl(any(), any()) }
             verify(exactly = 0) { recordingRepository.save(any()) }
+        }
+    }
+
+    @Nested
+    @TestMethodOrder(MethodOrderer.OrderAnnotation::class)
+    @Order(2)
+    @DisplayName("Complete Recording Upload Tests")
+    inner class CompleteUploadTests {
+        private fun setupSuccessfulUploadMocks(recording: RecordingEntity) {
+            every { recordingRepository.findById(recording.recordingId) } returns
+                Optional.of(recording)
+            every { storageClient.getFileMetadata(recording.video.key) } returns
+                FileMetadata(
+                    contentType = recording.video.contentType.mime,
+                    sizeBytes = recording.video.sizeBytes,
+                )
+            recording.sensors.forEach { sensor ->
+                every { storageClient.getFileMetadata(sensor.file.key) } returns
+                    FileMetadata(
+                        contentType = sensor.file.contentType.mime,
+                        sizeBytes = sensor.file.sizeBytes,
+                    )
+            }
+            every { storageClient.generateGetUrl(any()) } returns "https://example.com/upload"
+            every { recordingRepository.save(any()) } answers { firstArg() }
+        }
+
+        @Test
+        @Order(1)
+        @DisplayName("Should successfully complete upload test")
+        fun `should return recording when complete upload`() {
+            val userId = IdGenerator.generateId("usr")
+            val recordingId = IdGenerator.generateId("rcd")
+
+            val recording =
+                RecordingFactory.createRecordingEntity(
+                    recordingId = recordingId,
+                    userId = userId,
+                    sensors =
+                        listOf(
+                            RecordingFactory.createSensor(
+                                recordingId = recordingId,
+                                userId = userId,
+                                index = 0,
+                            ),
+                            RecordingFactory.createSensor(
+                                recordingId = recordingId,
+                                userId = userId,
+                                index = 1,
+                            ),
+                        ),
+                    uploadStatus = RecordingEntity.UploadStatus.PENDING,
+                    thumbnailKey = S3KeyFactory.imageKey(userId, "thumbnail"),
+                )
+
+            setupSuccessfulUploadMocks(recording = recording)
+
+            val result = recordingService.completeUpload(recordingId, userId)
+            result.isRight() shouldBe true
+            val response = result.getOrNull()
+            response!!.recordingId shouldBe recordingId
+            response.userId shouldBe userId
+            response.uploadStatus shouldBe RecordingEntity.UploadStatus.COMPLETED
+
+            verify(exactly = 1) { recordingRepository.findById(any()) }
+            verify(exactly = 3) { storageClient.getFileMetadata(any()) }
+            verify(exactly = 1) { storageClient.generateGetUrl(any()) }
+            verify(exactly = 1) { recordingRepository.save(any()) }
+        }
+
+        @Test
+        @Order(2)
+        @DisplayName("Should successfully complete upload without sensor test")
+        fun `should return recording when complete upload without sensor`() {
+            val userId = IdGenerator.generateId("usr")
+            val recordingId = IdGenerator.generateId("rcd")
+
+            val recording =
+                RecordingFactory.createRecordingEntity(
+                    recordingId = recordingId,
+                    userId = userId,
+                    sensors = emptyList(),
+                    uploadStatus = RecordingEntity.UploadStatus.PENDING,
+                    thumbnailKey = S3KeyFactory.imageKey(userId, "thumbnail"),
+                )
+
+            setupSuccessfulUploadMocks(recording = recording)
+
+            val result = recordingService.completeUpload(recordingId, userId)
+            result.isRight() shouldBe true
+            val response = result.getOrNull()
+            response!!.uploadStatus shouldBe RecordingEntity.UploadStatus.COMPLETED
+
+            verify(exactly = 1) { storageClient.getFileMetadata(any()) }
+        }
+
+        @Test
+        @Order(3)
+        @DisplayName("Should successfully complete upload without thumbnail test")
+        fun `should return recording when complete upload without thumbnail`() {
+            val userId = IdGenerator.generateId("usr")
+            val recordingId = IdGenerator.generateId("rcd")
+
+            val recording =
+                RecordingFactory.createRecordingEntity(
+                    recordingId = recordingId,
+                    userId = userId,
+                    sensors = emptyList(),
+                    uploadStatus = RecordingEntity.UploadStatus.PENDING,
+                    thumbnailKey = null,
+                )
+
+            setupSuccessfulUploadMocks(recording = recording)
+
+            val result = recordingService.completeUpload(recordingId, userId)
+            result.isRight() shouldBe true
+            val response = result.getOrNull()
+            response!!.uploadStatus shouldBe RecordingEntity.UploadStatus.COMPLETED
+
+            verify(exactly = 0) { storageClient.generateGetUrl(any()) }
         }
     }
 }
