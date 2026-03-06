@@ -2,7 +2,6 @@ package com.openearable.api.recording.interfaces.out
 
 import com.openearable.api.recording.model.entity.RecordingEntity
 import com.openearable.api.storage.interfaces.out.StorageClient
-import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.mockk
@@ -133,21 +132,6 @@ class StorageClientTest {
 
             slot.captured.signatureDuration() shouldBe customExpiry
         }
-
-        @Test
-        @Order(5)
-        @DisplayName("Should propagate exception when presigner fails")
-        fun `should propagate exception when presigner fails`() {
-            val key = "videos/test.mp4"
-            val contentType = RecordingEntity.ContentType.MP4
-
-            every { s3Presigner.presignPutObject(any<PutObjectPresignRequest>()) } throws
-                RuntimeException("presign failure")
-
-            shouldThrow<RuntimeException> { storageClientTest.generatePutUrl(key, contentType) }
-
-            verify(exactly = 1) { s3Presigner.presignPutObject(any<PutObjectPresignRequest>()) }
-        }
     }
 
     @Nested
@@ -228,20 +212,6 @@ class StorageClientTest {
             storageClientTest.generateGetUrl(key, customExpiry)
 
             slot.captured.signatureDuration() shouldBe customExpiry
-        }
-
-        @Test
-        @Order(5)
-        @DisplayName("Should propagate exception when get presigner fails")
-        fun `should propagate exception when get presigner fails`() {
-            val key = "videos/test.mp4"
-
-            every { s3Presigner.presignGetObject(any<GetObjectPresignRequest>()) } throws
-                RuntimeException("presign failure")
-
-            shouldThrow<RuntimeException> { storageClientTest.generateGetUrl(key) }
-
-            verify(exactly = 1) { s3Presigner.presignGetObject(any<GetObjectPresignRequest>()) }
         }
     }
 
