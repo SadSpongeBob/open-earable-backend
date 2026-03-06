@@ -14,6 +14,7 @@ import com.openearable.api.storage.interfaces.out.StorageClient
 import com.openearable.api.storage.model.dto.FileMetadata
 import com.openearable.api.storage.model.dto.PresignedPut
 import com.openearable.api.storage.model.utils.S3KeyFactory
+import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.types.shouldBeInstanceOf
@@ -901,6 +902,146 @@ class RecordingServiceTest : BaseServiceTest() {
 
             verify(exactly = 1) { recordingRepository.findById(recordingId) }
             verify(exactly = 0) { recordingRepository.save(any()) }
+        }
+    }
+
+    @Nested
+    @TestMethodOrder(MethodOrderer.OrderAnnotation::class)
+    @Order(4)
+    @DisplayName("Get All Recordings Tests")
+    inner class GetAllRecordingsTest {
+        @Test
+        @Order(1)
+        @DisplayName("Should return all personal recordings for user")
+        fun `should return all personal recordings for user`() {
+            val userId = IdGenerator.generateId("usr")
+
+            val personalRecording1 =
+                RecordingFactory.createRecordingEntity(userId = userId, projectId = null)
+
+            val personalRecording2 =
+                RecordingFactory.createRecordingEntity(userId = userId, projectId = null)
+
+            val projectRecording =
+                RecordingFactory.createRecordingEntity(
+                    userId = userId,
+                    projectId = IdGenerator.generateId("prj"),
+                )
+
+            every { recordingRepository.findAllByUserId(userId) } returns
+                listOf(personalRecording1, personalRecording2, projectRecording)
+            every { storageClient.generateGetUrl(any()) } returns "https://example.com/get"
+
+            val result = recordingService.getAllRecordings(userId)
+
+            result.isRight() shouldBe true
+            val response = result.getOrNull()
+            response!!.size shouldBe 2
+            response.map { it.recordingId } shouldContainExactlyInAnyOrder
+                listOf(personalRecording1.recordingId, personalRecording2.recordingId)
+
+            verify(exactly = 1) { recordingRepository.findAllByUserId(userId) }
+            verify(exactly = 2) { storageClient.generateGetUrl(any()) }
+        }
+
+        @Test
+        @Order(2)
+        @DisplayName("Should return empty list when user has no recordings")
+        fun `should return empty list when user has no recordings`() {
+            val userId = IdGenerator.generateId("usr")
+
+            every { recordingRepository.findAllByUserId(userId) } returns emptyList()
+
+            val result = recordingService.getAllRecordings(userId)
+
+            result.isRight() shouldBe true
+            result.getOrNull() shouldBe emptyList()
+
+            verify(exactly = 1) { recordingRepository.findAllByUserId(userId) }
+            verify(exactly = 0) { storageClient.generateGetUrl(any()) }
+        }
+
+        @Test
+        @Order(3)
+        @DisplayName("Should return empty list when user only has project recordings")
+        fun `should return empty list when user only has project recordings`() {
+            val userId = IdGenerator.generateId("usr")
+
+            val projectRecording1 =
+                RecordingFactory.createRecordingEntity(
+                    userId = userId,
+                    projectId = IdGenerator.generateId("prj"),
+                )
+
+            val projectRecording2 =
+                RecordingFactory.createRecordingEntity(
+                    userId = userId,
+                    projectId = IdGenerator.generateId("prj"),
+                )
+
+            every { recordingRepository.findAllByUserId(userId) } returns
+                listOf(projectRecording1, projectRecording2)
+
+            val result = recordingService.getAllRecordings(userId)
+
+            result.isRight() shouldBe true
+            result.getOrNull() shouldBe emptyList()
+
+            verify(exactly = 1) { recordingRepository.findAllByUserId(userId) }
+            verify(exactly = 0) { storageClient.generateGetUrl(any()) }
+        }
+
+        @Test
+        @Order(4)
+        @DisplayName("Should generate thumbnail URL only for recordings with thumbnail")
+        fun `should generate url thumbnail only for recordings with thumbnail`() {
+            val userId = IdGenerator.generateId("usr")
+
+            val recordingWithThumbnail =
+                RecordingFactory.createRecordingEntity(
+                    userId = userId,
+                    projectId = null,
+                    thumbnailKey = S3KeyFactory.imageKey(userId, "thumbnail"),
+                )
+
+            val recordingWithoutThumbnail =
+                RecordingFactory.createRecordingEntity(
+                    userId = userId,
+                    projectId = null,
+                    thumbnailKey = null,
+                )
+
+            every { recordingRepository.findAllByUserId(userId) } returns
+                listOf(recordingWithThumbnail, recordingWithoutThumbnail)
+            every { storageClient.generateGetUrl(recordingWithThumbnail.thumbnailKey!!) } returns
+                "https://example.com/get"
+
+            val result = recordingService.getAllRecordings(userId)
+
+            result.isRight() shouldBe true
+            val response = result.getOrNull()
+            response!!.size shouldBe 2
+
+            verify(exactly = 1) { recordingRepository.findAllByUserId(userId) }
+            verify(exactly = 1) { storageClient.generateGetUrl(any()) }
+        }
+
+        @Test
+        @Order(5)
+        @DisplayName("Should error when repository fails")
+        fun `should return error when repository fails`() {
+            val userId = IdGenerator.generateId("usr")
+
+            every { recordingRepository.findAllByUserId(userId) } throws
+                RuntimeException("database failure")
+
+            val result = recordingService.getAllRecordings(userId)
+
+            result.isLeft() shouldBe true
+            result.leftOrNull().shouldBeInstanceOf<ResourceError.InternalError>()
+
+            verify(exactly = 1) { recordingRepository.findAllByUserId(userId) }
+            verify(exactly = 0) { storageClient.generateGetUrl(any()) }
         }
     }
 }
