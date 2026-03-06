@@ -1,9 +1,9 @@
 package com.openearable.api.auth.application.service
 
-import com.openearable.api.common.BaseServiceTest
-import com.openearable.api.common.factory.AuthFactory
-import com.openearable.api.common.factory.UserFactory
+import com.openearable.api.infrastructure.BaseServiceTest
+import com.openearable.api.factories.UnitUserFactory
 import com.openearable.api.common.model.util.IdGenerator
+import com.openearable.api.factories.AuthFactory
 import com.openearable.api.user.interfaces.out.UserRepository
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
@@ -39,7 +39,7 @@ class AuthUserDetailsServiceTest : BaseServiceTest() {
         fun `should return user details when load by username`() {
             val email = AuthFactory.generateEmail()
 
-            val user = UserFactory.createUserEntity(emailAddress = email)
+            val user = UnitUserFactory.createUserEntity(emailAddress = email)
 
             every { userRepository.findByEmailAddress(email) } returns Optional.of(user)
 
@@ -74,7 +74,7 @@ class AuthUserDetailsServiceTest : BaseServiceTest() {
         fun `should return user details when load by userId`() {
             val userId = IdGenerator.generateId("usr")
 
-            val user = UserFactory.createUserEntity(userId = userId)
+            val user = UnitUserFactory.createUserEntity(userId = userId)
 
             every { userRepository.findById(userId) } returns Optional.of(user)
 

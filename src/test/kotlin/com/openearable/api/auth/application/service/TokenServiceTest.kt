@@ -1,6 +1,6 @@
 package com.openearable.api.auth.application.service
 
-import com.openearable.api.common.BaseServiceTest
+import com.openearable.api.infrastructure.BaseServiceTest
 import io.jsonwebtoken.ExpiredJwtException
 import io.jsonwebtoken.security.SignatureException
 import io.kotest.assertions.throwables.shouldThrow

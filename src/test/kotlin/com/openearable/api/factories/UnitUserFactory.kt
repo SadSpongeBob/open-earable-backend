@@ -1,10 +1,10 @@
-package com.openearable.api.common.factory
+package com.openearable.api.factories
 
 import com.openearable.api.common.model.util.IdGenerator
 import com.openearable.api.user.model.entity.UserEntity
 import java.util.*
 
-object UserFactory {
+object UnitUserFactory {
     fun createUserEntity(
         name: String = faker.name.firstName(),
         userId: String = IdGenerator.generateId("usr"),
