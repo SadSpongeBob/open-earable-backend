@@ -1,4 +1,4 @@
-package com.openearable.api.common.factory
+package com.openearable.api.factories
 
 import com.openearable.api.auth.model.entity.RefreshTokenEntity
 import com.openearable.api.auth.model.http.AuthenticationRequest

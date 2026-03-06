@@ -1,4 +1,4 @@
-package com.openearable.api.common.factory
+package com.openearable.api.factories
 
 import com.openearable.api.common.model.util.IdGenerator
 import com.openearable.api.project.model.entity.ProjectEntity

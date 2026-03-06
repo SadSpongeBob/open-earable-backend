@@ -14,13 +14,19 @@ object RecordingFactory {
         userId: String = IdGenerator.generateId("usr"),
         name: String = faker.bigBangTheory.toString(),
         projectId: String? = IdGenerator.generateId("prj"),
-        uploadStatus: RecordingEntity.UploadStatus = RecordingEntity.UploadStatus.PENDING,
+        uploadStatus: RecordingEntity.UploadStatus = RecordingEntity.UploadStatus.COMPLETED,
+        thumbnailKey: String? = S3KeyFactory.imageKey(userId = userId, filename = "thumbnail"),
+        sensors: List<RecordingEntity.Sensor> =
+            listOf(
+                createSensor(recordingId = recordingId, userId = userId, index = 0),
+                createSensor(recordingId = recordingId, userId = userId, index = 1),
+            ),
     ): RecordingEntity {
         val fileName = faker.file.toString()
         return RecordingEntity(
             recordingId = recordingId,
             name = name,
-            thumbnailKey = S3KeyFactory.imageKey(userId = userId, filename = "thumbnail"),
+            thumbnailKey = thumbnailKey,
             video =
                 RecordingEntity.File(
                     filename = fileName,
@@ -34,11 +40,7 @@ object RecordingFactory {
                     contentType = RecordingEntity.ContentType.MP4,
                     sizeBytes = faker.random.nextLong(2000000000),
                 ),
-            sensors =
-                listOf(
-                    createSensor(recordingId = recordingId, userId = userId, index = 0),
-                    createSensor(recordingId = recordingId, userId = userId, index = 1),
-                ),
+            sensors = sensors,
             projectId = projectId,
             userId = userId,
             uploadStatus = uploadStatus,
@@ -78,6 +80,7 @@ object RecordingFactory {
         sensors: List<UploadRecordingRequest.SensorRequest> =
             listOf(createSensorRequest(index = 0), createSensorRequest(index = 1)),
         size: Long = faker.random.nextLong(2000000000),
+        thumbnailContent: RecordingEntity.ContentType? = RecordingEntity.ContentType.JPEG,
     ) =
         UploadRecordingRequest(
             name = name,
@@ -90,7 +93,7 @@ object RecordingFactory {
                 ),
             sensors = sensors,
             projectId = projectId,
-            thumbnailContent = RecordingEntity.ContentType.JPEG,
+            thumbnailContent = thumbnailContent,
         )
 
     fun createSensorRequest(
@@ -110,7 +113,7 @@ object RecordingFactory {
                 ),
         )
 
-    fun createUpdateRecordingRequest(name: String = faker.lordOfTheRings.toString()) =
+    fun createUpdateRecordingRequest(name: String = faker.seinfeld.toString()) =
         UpdateRecordingRequest(name = name)
 
     fun createDuplicateRecordingRequest(
