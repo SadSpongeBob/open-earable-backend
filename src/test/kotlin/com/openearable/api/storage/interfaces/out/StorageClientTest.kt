@@ -1,7 +1,6 @@
-package com.openearable.api.recording.interfaces.out
+package com.openearable.api.storage.interfaces.out
 
 import com.openearable.api.recording.model.entity.RecordingEntity
-import com.openearable.api.storage.interfaces.out.StorageClient
 import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.mockk
