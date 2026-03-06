@@ -20,6 +20,8 @@ import org.junit.jupiter.api.TestClassOrder
 import org.junit.jupiter.api.TestMethodOrder
 import software.amazon.awssdk.services.s3.S3Client
 import software.amazon.awssdk.services.s3.presigner.S3Presigner
+import software.amazon.awssdk.services.s3.presigner.model.GetObjectPresignRequest
+import software.amazon.awssdk.services.s3.presigner.model.PresignedGetObjectRequest
 import software.amazon.awssdk.services.s3.presigner.model.PresignedPutObjectRequest
 import software.amazon.awssdk.services.s3.presigner.model.PutObjectPresignRequest
 
@@ -140,6 +142,101 @@ class StorageClientTest {
             shouldThrow<RuntimeException> { storageClientTest.generatePutUrl(key, contentType) }
 
             verify(exactly = 1) { s3Presigner.presignPutObject(any<PutObjectPresignRequest>()) }
+        }
+    }
+
+    @Nested
+    @TestMethodOrder(MethodOrderer.OrderAnnotation::class)
+    @Order(2)
+    @DisplayName("Generate Get Url Tests")
+    inner class GenerateGetUrlTest {
+        @Test
+        @Order(1)
+        @DisplayName("Should generate presigned GET url with correct value")
+        fun `should generate presigned get url`() {
+            val key = "videos/test.mp4"
+            val url = URI.create("https://example.com/download").toURL()
+            val presignedRequest = mockk<PresignedGetObjectRequest>()
+
+            every { presignedRequest.url() } returns url
+            every { s3Presigner.presignGetObject(any<GetObjectPresignRequest>()) } returns
+                presignedRequest
+
+            val result = storageClientTest.generateGetUrl(key)
+
+            result shouldBe url.toString()
+
+            verify(exactly = 1) { s3Presigner.presignGetObject(any<GetObjectPresignRequest>()) }
+        }
+
+        @Test
+        @Order(2)
+        @DisplayName("Should pass correct bucket and key to presigner")
+        fun `should pass correct request to get presigner`() {
+            val key = "videos/test.mp4"
+            val url = URI.create("https://example.com/download").toURL()
+            val presignedRequest = mockk<PresignedGetObjectRequest>()
+            val slot = slot<GetObjectPresignRequest>()
+
+            every { presignedRequest.url() } returns url
+            every { s3Presigner.presignGetObject(capture(slot)) } returns presignedRequest
+
+            storageClientTest.generateGetUrl(key)
+
+            val getRequest = slot.captured.objectRequest
+            getRequest.bucket() shouldBe bucketName
+            getRequest.key() shouldBe key
+
+            verify(exactly = 1) { s3Presigner.presignGetObject(any<GetObjectPresignRequest>()) }
+        }
+
+        @Test
+        @Order(3)
+        @DisplayName("Should use default expiration when none provided")
+        fun `should use default expiration for get url`() {
+            val key = "videos/test.mp4"
+            val url = URI.create("https://example.com/download").toURL()
+            val presignedRequest = mockk<PresignedGetObjectRequest>()
+            val slot = slot<GetObjectPresignRequest>()
+
+            every { presignedRequest.url() } returns url
+            every { s3Presigner.presignGetObject(capture(slot)) } returns presignedRequest
+
+            storageClientTest.generateGetUrl(key)
+
+            slot.captured.signatureDuration() shouldBe expiresIn
+        }
+
+        @Test
+        @Order(4)
+        @DisplayName("Should use custom expiration when provided")
+        fun `should use custom expiration for get url`() {
+            val key = "videos/test.mp4"
+            val customExpiry = Duration.ofMinutes(10)
+            val url = URI.create("https://example.com/download").toURL()
+            val presignedRequest = mockk<PresignedGetObjectRequest>()
+            val slot = slot<GetObjectPresignRequest>()
+
+            every { presignedRequest.url() } returns url
+            every { s3Presigner.presignGetObject(capture(slot)) } returns presignedRequest
+
+            storageClientTest.generateGetUrl(key, customExpiry)
+
+            slot.captured.signatureDuration() shouldBe customExpiry
+        }
+
+        @Test
+        @Order(5)
+        @DisplayName("Should propagate exception when get presigner fails")
+        fun `should propagate exception when get presigner fails`() {
+            val key = "videos/test.mp4"
+
+            every { s3Presigner.presignGetObject(any<GetObjectPresignRequest>()) } throws
+                RuntimeException("presign failure")
+
+            shouldThrow<RuntimeException> { storageClientTest.generateGetUrl(key) }
+
+            verify(exactly = 1) { s3Presigner.presignGetObject(any<GetObjectPresignRequest>()) }
         }
     }
 }
