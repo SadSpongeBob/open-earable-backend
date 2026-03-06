@@ -6,8 +6,10 @@ import com.openearable.api.common.factory.RecordingFactory
 import com.openearable.api.common.model.error.ResourceError
 import com.openearable.api.common.model.util.IdGenerator
 import com.openearable.api.project.interfaces.out.ProjectRepository
+import com.openearable.api.project.model.entity.ProjectEntity
 import com.openearable.api.recording.interfaces.out.RecordingRepository
 import com.openearable.api.recording.model.entity.RecordingEntity
+import com.openearable.api.recording.model.http.UpdateRecordingRequest
 import com.openearable.api.storage.interfaces.out.StorageClient
 import com.openearable.api.storage.model.dto.FileMetadata
 import com.openearable.api.storage.model.dto.PresignedPut
@@ -517,11 +519,388 @@ class RecordingServiceTest : BaseServiceTest() {
                     uploadStatus = RecordingEntity.UploadStatus.PENDING,
                 )
             setupSuccessfulUploadMocks(recording = recording)
-            every { storageClient.generateGetUrl(any()) } throws RuntimeException("Get-URL generation failed")
+            every { storageClient.generateGetUrl(any()) } throws
+                RuntimeException("Get-URL generation failed")
 
             val result = recordingService.completeUpload(recordingId, userId)
             result.isLeft() shouldBe true
             result.leftOrNull().shouldBeInstanceOf<ResourceError.InternalError>()
+        }
+    }
+
+    @Nested
+    @TestMethodOrder(MethodOrderer.OrderAnnotation::class)
+    @Order(3)
+    @DisplayName("Update Recording Tests")
+    inner class UpdateRecordingTests {
+        private fun setupSuccessfulUploadMocks(recording: RecordingEntity) {
+            every { recordingRepository.findById(recording.recordingId) } returns
+                Optional.of(recording)
+
+            recording.projectId?.let {
+                every { projectRepository.findById(it) } returns
+                    Optional.of(
+                        ProjectFactory.createProjectEntity(
+                            projectId = it,
+                            ownerId = recording.userId,
+                            recordingIds = listOf(recording.recordingId),
+                        )
+                    )
+            }
+
+            every { recordingRepository.findAllByUserId(any()) } returns listOf(recording)
+            every { storageClient.generateGetUrl(any()) } returns "https://example.com/upload"
+            every { recordingRepository.save(any()) } answers { firstArg() }
+        }
+
+        @Test
+        @Order(1)
+        @DisplayName("Should update a personal recording")
+        fun `should successfully update personal recording`() {
+            val userId = IdGenerator.generateId("usr")
+            val recordingId = IdGenerator.generateId("rcd")
+            val newName = faker.funnyName.name()
+
+            val recording =
+                RecordingFactory.createRecordingEntity(
+                    recordingId = recordingId,
+                    userId = userId,
+                    name = faker.gameOfThrones.toString(),
+                    projectId = null,
+                )
+
+            setupSuccessfulUploadMocks(recording)
+
+            val request = RecordingFactory.createUpdateRequest(name = newName)
+
+            val result = recordingService.updateRecording(recordingId, request, userId)
+
+            result.isRight() shouldBe true
+            val response = result.getOrNull()
+            response!!.name shouldBe newName
+
+            verify(exactly = 1) { recordingRepository.findById(recordingId) }
+            verify(exactly = 1) { recordingRepository.findAllByUserId(userId) }
+            verify(exactly = 1) {
+                recordingRepository.save(
+                    match {
+                        it.recordingId == recordingId && it.name == newName && it.userId == userId
+                    }
+                )
+            }
+            verify(exactly = 1) { storageClient.generateGetUrl(recording.thumbnailKey!!) }
+        }
+
+        @Test
+        @Order(2)
+        @DisplayName("Should update a project recording when user has write access")
+        fun `should successfully update project recording when user has write access`() {
+            val userId = IdGenerator.generateId("usr")
+            val recordingId = IdGenerator.generateId("rcd")
+            val projectId = IdGenerator.generateId("prj")
+            val newName = faker.funnyName.name()
+
+            val recording =
+                RecordingFactory.createRecordingEntity(
+                    recordingId = recordingId,
+                    userId = userId,
+                    name = faker.gameOfThrones.toString(),
+                    projectId = projectId,
+                )
+
+            setupSuccessfulUploadMocks(recording)
+
+            val request = RecordingFactory.createUpdateRequest(name = newName)
+
+            val result = recordingService.updateRecording(recordingId, request, userId)
+
+            result.isRight() shouldBe true
+            val response = result.getOrNull()
+            response!!.name shouldBe newName
+
+            verify(exactly = 1) { recordingRepository.findById(recordingId) }
+            verify(exactly = 1) { projectRepository.findById(projectId) }
+            verify(exactly = 1) { recordingRepository.findAllByUserId(userId) }
+            verify(exactly = 1) {
+                recordingRepository.save(
+                    match {
+                        it.recordingId == recordingId &&
+                            it.projectId == projectId &&
+                            it.name == newName
+                    }
+                )
+            }
+            verify(exactly = 1) { storageClient.generateGetUrl(recording.thumbnailKey!!) }
+        }
+
+        @Test
+        @Order(3)
+        @DisplayName("Should error when recording not found")
+        fun `should return error  when recording not found`() {
+            val userId = IdGenerator.generateId("usr")
+            val recordingId = IdGenerator.generateId("rcd")
+
+            every { recordingRepository.findById(recordingId) } returns Optional.empty()
+
+            val request = RecordingFactory.createUpdateRequest()
+
+            val result = recordingService.updateRecording(recordingId, request, userId)
+
+            result.isLeft() shouldBe true
+            result.leftOrNull().shouldBeInstanceOf<ResourceError.NotFoundError>()
+
+            verify(exactly = 1) { recordingRepository.findById(recordingId) }
+            verify(exactly = 0) { recordingRepository.findAllByUserId(any()) }
+            verify(exactly = 0) { recordingRepository.save(any()) }
+            verify(exactly = 0) { storageClient.generateGetUrl(any()) }
+        }
+
+        @Test
+        @Order(4)
+        @DisplayName("Should error when user does not own recording")
+        fun `should return error when user does not own recording`() {
+            val ownerId = IdGenerator.generateId("usr")
+            val requestingUserId = IdGenerator.generateId("usr")
+            val recordingId = IdGenerator.generateId("rcd")
+
+            val recording =
+                RecordingFactory.createRecordingEntity(
+                    recordingId = recordingId,
+                    userId = ownerId,
+                    projectId = null,
+                )
+
+            every { recordingRepository.findById(recordingId) } returns Optional.of(recording)
+
+            val request = RecordingFactory.createUpdateRequest()
+
+            val result = recordingService.updateRecording(recordingId, request, requestingUserId)
+
+            result.isLeft() shouldBe true
+            result.leftOrNull().shouldBeInstanceOf<ResourceError.NotAllowedError>()
+
+            verify(exactly = 1) { recordingRepository.findById(recordingId) }
+            verify(exactly = 0) { recordingRepository.findAllByUserId(any()) }
+            verify(exactly = 0) { recordingRepository.save(any()) }
+            verify(exactly = 0) { storageClient.generateGetUrl(any()) }
+        }
+
+        @Test
+        @Order(5)
+        @DisplayName("Should error when personal recording conflicting name")
+        fun `should return error when personal recording conflicting name`() {
+            val userId = IdGenerator.generateId("usr")
+            val recordingId = IdGenerator.generateId("rcd")
+            val duplicateRecordingId = IdGenerator.generateId("rcd")
+            val duplicateName = faker.funnyName.name()
+
+            val recording =
+                RecordingFactory.createRecordingEntity(
+                    recordingId = recordingId,
+                    userId = userId,
+                    name = faker.gameOfThrones.toString(),
+                    projectId = null,
+                )
+
+            val duplicateRecording =
+                RecordingFactory.createRecordingEntity(
+                    recordingId = duplicateRecordingId,
+                    userId = userId,
+                    name = duplicateName,
+                    projectId = null,
+                )
+
+            every { recordingRepository.findById(recordingId) } returns Optional.of(recording)
+            every { recordingRepository.findAllByUserId(userId) } returns
+                listOf(recording, duplicateRecording)
+
+            val request = UpdateRecordingRequest(name = duplicateName)
+
+            val result = recordingService.updateRecording(recordingId, request, userId)
+
+            result.isLeft() shouldBe true
+            result.leftOrNull().shouldBeInstanceOf<ResourceError.ConflictError>()
+
+            verify(exactly = 1) { recordingRepository.findAllByUserId(userId) }
+            verify(exactly = 0) { recordingRepository.save(any()) }
+            verify(exactly = 0) { storageClient.generateGetUrl(any()) }
+        }
+
+        @Test
+        @Order(6)
+        @DisplayName("Should error when user does not have write access to project recording")
+        fun `should return error when user does not have write access to project recording`() {
+            val ownerId = IdGenerator.generateId("usr")
+            val userId = IdGenerator.generateId("usr")
+            val recordingId = IdGenerator.generateId("rcd")
+            val projectId = IdGenerator.generateId("prj")
+
+            val recording =
+                RecordingFactory.createRecordingEntity(
+                    recordingId = recordingId,
+                    userId = ownerId,
+                    name = faker.gameOfThrones.toString(),
+                    projectId = projectId,
+                )
+
+            every { recordingRepository.findById(recordingId) } returns Optional.of(recording)
+            every { projectRepository.findById(projectId) } returns
+                Optional.of(
+                    ProjectFactory.createProjectEntity(
+                        projectId = projectId,
+                        ownerId = ownerId,
+                        recordingIds = listOf(recordingId),
+                        users =
+                            listOf(
+                                ProjectFactory.createProjectUser(
+                                    userId = userId,
+                                    role = ProjectEntity.ProjectRole.VIEWER,
+                                )
+                            ),
+                    )
+                )
+
+            val request = RecordingFactory.createUpdateRequest()
+
+            val result = recordingService.updateRecording(recordingId, request, userId)
+
+            result.isLeft() shouldBe true
+            result.leftOrNull().shouldBeInstanceOf<ResourceError.NotAllowedError>()
+
+            verify(exactly = 1) { projectRepository.findById(projectId) }
+            verify(exactly = 0) { recordingRepository.findAllByUserId(any()) }
+            verify(exactly = 0) { recordingRepository.save(any()) }
+            verify(exactly = 0) { storageClient.generateGetUrl(any()) }
+        }
+
+        @Test
+        @Order(7)
+        @DisplayName("Should error when recording name already exists in project")
+        fun `should return error when recording name already exists in project`() {
+            val userId = IdGenerator.generateId("usr")
+            val recordingId = IdGenerator.generateId("rcd")
+            val duplicateRecordingId = IdGenerator.generateId("rcd")
+            val projectId = IdGenerator.generateId("prj")
+            val duplicateName = faker.funnyName.name()
+
+            val recording =
+                RecordingFactory.createRecordingEntity(
+                    recordingId = recordingId,
+                    userId = userId,
+                    name = faker.gameOfThrones.toString(),
+                    projectId = projectId,
+                )
+
+            val duplicateRecording =
+                RecordingFactory.createRecordingEntity(
+                    recordingId = duplicateRecordingId,
+                    userId = userId,
+                    name = duplicateName,
+                    projectId = projectId,
+                )
+
+            every { recordingRepository.findById(recordingId) } returns Optional.of(recording)
+            every { projectRepository.findById(projectId) } returns
+                Optional.of(
+                    ProjectFactory.createProjectEntity(
+                        projectId = projectId,
+                        ownerId = userId,
+                        recordingIds = listOf(recordingId, duplicateRecordingId),
+                    )
+                )
+            every { recordingRepository.findAllByUserId(userId) } returns
+                listOf(recording, duplicateRecording)
+
+            val request = RecordingFactory.createUpdateRequest(name = duplicateName)
+
+            val result = recordingService.updateRecording(recordingId, request, userId)
+
+            result.isLeft() shouldBe true
+            result.leftOrNull().shouldBeInstanceOf<ResourceError.ConflictError>()
+
+            verify(exactly = 1) { recordingRepository.findAllByUserId(userId) }
+            verify(exactly = 0) { recordingRepository.save(any()) }
+            verify(exactly = 0) { storageClient.generateGetUrl(any()) }
+        }
+
+        @Test
+        @Order(8)
+        @DisplayName("should update when recording keeps name")
+        fun `should update when recording keeps name`() {
+            val userId = IdGenerator.generateId("usr")
+            val recordingId = IdGenerator.generateId("rcd")
+            val sameName = faker.animal.name()
+
+            val recording =
+                RecordingFactory.createRecordingEntity(
+                    recordingId = recordingId,
+                    userId = userId,
+                    name = sameName,
+                    projectId = null,
+                )
+
+            setupSuccessfulUploadMocks(recording)
+
+            val request = RecordingFactory.createUpdateRequest(name = sameName)
+
+            val result = recordingService.updateRecording(recordingId, request, userId)
+
+            result.isRight() shouldBe true
+            result.getOrNull()!!.name shouldBe sameName
+
+            verify(exactly = 1) { recordingRepository.save(any()) }
+        }
+
+        @Test
+        @Order(9)
+        @DisplayName("Should return without thumbnail when no thumbnail")
+        fun `should return without thumbnail when no thumbnail`() {
+            val userId = IdGenerator.generateId("usr")
+            val recordingId = IdGenerator.generateId("rcd")
+            val newName = faker.animal.name()
+
+            val recording =
+                RecordingFactory.createRecordingEntity(
+                    recordingId = recordingId,
+                    userId = userId,
+                    name = faker.gameOfThrones.toString(),
+                    projectId = null,
+                    thumbnailKey = null,
+                )
+
+            every { recordingRepository.findById(recordingId) } returns Optional.of(recording)
+            every { recordingRepository.findAllByUserId(userId) } returns listOf(recording)
+            every { recordingRepository.save(any()) } answers { firstArg() }
+
+            val request = UpdateRecordingRequest(name = newName)
+
+            val result = recordingService.updateRecording(recordingId, request, userId)
+
+            result.isRight() shouldBe true
+            result.getOrNull()!!.name shouldBe newName
+
+            verify(exactly = 0) { storageClient.generateGetUrl(any()) }
+        }
+
+        @Test
+        @Order(10)
+        @DisplayName("Should error when repository fails")
+        fun `should return error when repository fails`() {
+            val userId = IdGenerator.generateId("usr")
+            val recordingId = IdGenerator.generateId("rcd")
+
+            every { recordingRepository.findById(recordingId) } throws
+                RuntimeException("database failure")
+
+            val request = RecordingFactory.createUpdateRequest()
+
+            val result = recordingService.updateRecording(recordingId, request, userId)
+
+            result.isLeft() shouldBe true
+            result.leftOrNull().shouldBeInstanceOf<ResourceError.InternalError>()
+
+            verify(exactly = 1) { recordingRepository.findById(recordingId) }
+            verify(exactly = 0) { recordingRepository.save(any()) }
         }
     }
 }

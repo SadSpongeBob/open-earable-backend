@@ -9,16 +9,14 @@ object ProjectFactory {
         ownerId: String = IdGenerator.generateId("usr"),
         recordingIds: List<String> =
             listOf(IdGenerator.generateId("rcd"), IdGenerator.generateId("rcd")),
+        users: List<ProjectEntity.ProjectUser> = listOf(createProjectUser(), createProjectUser()),
     ) =
         ProjectEntity(
             projectId = projectId,
             projectName = faker.gameOfThrones.toString(),
             users =
-                listOf(
-                    createProjectUser(userId = ownerId, role = ProjectEntity.ProjectRole.OWNER),
-                    createProjectUser(),
-                    createProjectUser(),
-                ),
+                listOf(createProjectUser(userId = ownerId, role = ProjectEntity.ProjectRole.OWNER))
+                    .plus(users),
             ownerId = ownerId,
             recordingIds = recordingIds,
         )
