@@ -43,7 +43,7 @@ class StorageClientTest {
     @TestMethodOrder(MethodOrderer.OrderAnnotation::class)
     @Order(1)
     @DisplayName("Generate Put Url Tests")
-    inner class PutUrlTests {
+    inner class GeneratePutUrlTests {
         @Test
         @Order(1)
         @DisplayName("Should generate presigned PUT url with correct values")
