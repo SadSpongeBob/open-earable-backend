@@ -19,6 +19,9 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestClassOrder
 import org.junit.jupiter.api.TestMethodOrder
 import software.amazon.awssdk.services.s3.S3Client
+import software.amazon.awssdk.services.s3.model.HeadObjectRequest
+import software.amazon.awssdk.services.s3.model.HeadObjectResponse
+import software.amazon.awssdk.services.s3.model.NoSuchKeyException
 import software.amazon.awssdk.services.s3.presigner.S3Presigner
 import software.amazon.awssdk.services.s3.presigner.model.GetObjectPresignRequest
 import software.amazon.awssdk.services.s3.presigner.model.PresignedGetObjectRequest
@@ -237,6 +240,68 @@ class StorageClientTest {
             shouldThrow<RuntimeException> { storageClientTest.generateGetUrl(key) }
 
             verify(exactly = 1) { s3Presigner.presignGetObject(any<GetObjectPresignRequest>()) }
+        }
+    }
+
+    @Nested
+    @TestMethodOrder(MethodOrderer.OrderAnnotation::class)
+    @Order(3)
+    @DisplayName("Get File Metadata Tests")
+    inner class GetFileMetadataTest {
+
+        @Test
+        @Order(1)
+        @DisplayName("Should return file metadata when object exists")
+        fun `should return file metadata`() {
+            val key = "videos/test.mp4"
+
+            val response = mockk<HeadObjectResponse>()
+
+            every { response.contentType() } returns "video/mp4"
+            every { response.contentLength() } returns 1024
+            every { s3Client.headObject(any<HeadObjectRequest>()) } returns response
+
+            val result = storageClientTest.getFileMetadata(key)
+
+            result!!.contentType shouldBe "video/mp4"
+            result.sizeBytes shouldBe 1024
+
+            verify(exactly = 1) { s3Client.headObject(any<HeadObjectRequest>()) }
+        }
+
+        @Test
+        @Order(2)
+        @DisplayName("Should pass correct bucket and key to headObject")
+        fun `should pass correct request to headObject`() {
+            val key = "videos/test.mp4"
+            val response = mockk<HeadObjectResponse>()
+            val slot = slot<HeadObjectRequest>()
+
+            every { response.contentType() } returns "video/mp4"
+            every { response.contentLength() } returns 100
+            every { s3Client.headObject(capture(slot)) } returns response
+
+            storageClientTest.getFileMetadata(key)
+
+            val request = slot.captured
+            request.bucket() shouldBe bucketName
+            request.key() shouldBe key
+        }
+
+        @Test
+        @Order(3)
+        @DisplayName("Should return null when file does not exist")
+        fun `should return null when no such key`() {
+            val key = "videos/missing.mp4"
+
+            every { s3Client.headObject(any<HeadObjectRequest>()) } throws
+                NoSuchKeyException.builder().build()
+
+            val result = storageClientTest.getFileMetadata(key)
+
+            result shouldBe null
+
+            verify(exactly = 1) { s3Client.headObject(any<HeadObjectRequest>()) }
         }
     }
 }
