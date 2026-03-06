@@ -13,7 +13,7 @@ object RecordingFactory {
         userId: String = IdGenerator.generateId("usr"),
         name: String = faker.bigBangTheory.toString(),
         projectId: String? = IdGenerator.generateId("prj"),
-        uploadStatus: RecordingEntity.UploadStatus = RecordingEntity.UploadStatus.PENDING,
+        uploadStatus: RecordingEntity.UploadStatus = RecordingEntity.UploadStatus.COMPLETED,
         thumbnailKey: String? = S3KeyFactory.imageKey(userId = userId, filename = "thumbnail"),
         sensors: List<RecordingEntity.Sensor> =
             listOf(

@@ -1057,8 +1057,10 @@ class RecordingServiceTest : BaseServiceTest() {
             val userId = IdGenerator.generateId("usr")
             val recordingId = IdGenerator.generateId("rcd")
 
-            val sensor1 = RecordingFactory.createSensor()
-            val sensor2 = RecordingFactory.createSensor()
+            val sensor1 =
+                RecordingFactory.createSensor(recordingId = recordingId, userId = userId, index = 0)
+            val sensor2 =
+                RecordingFactory.createSensor(recordingId = recordingId, userId = userId, index = 1)
 
             val recording =
                 RecordingFactory.createRecordingEntity(
@@ -1272,6 +1274,244 @@ class RecordingServiceTest : BaseServiceTest() {
             verify(exactly = 1) { recordingRepository.findById(recordingId) }
             verify(exactly = 0) { storageClient.deleteFile(any()) }
             verify(exactly = 0) { recordingRepository.delete(any()) }
+        }
+    }
+
+    @Nested
+    @TestMethodOrder(MethodOrderer.OrderAnnotation::class)
+    @Order(6)
+    @DisplayName("Get Recording Tests")
+    inner class GetRecordingTest {
+        private fun setupSuccessfulGetRecordingMocks(
+            recording: RecordingEntity,
+            userId: String = recording.userId,
+        ) {
+            every { recordingRepository.findById(recording.recordingId) } returns
+                Optional.of(recording)
+
+            recording.projectId?.let {
+                every { projectRepository.findById(it) } returns
+                    Optional.of(
+                        ProjectFactory.createProjectEntity(
+                            projectId = it,
+                            ownerId = IdGenerator.generateId("usr"),
+                            recordingIds = listOf(recording.recordingId),
+                            users =
+                                listOf(
+                                    ProjectFactory.createProjectUser(
+                                        userId = userId,
+                                        role = ProjectEntity.ProjectRole.VIEWER,
+                                    )
+                                ),
+                        )
+                    )
+            }
+
+            every { storageClient.generateGetUrl(any()) } returns "https://example.com/video"
+
+            recording.sensors.forEachIndexed { index, sensor ->
+                every { storageClient.generateGetUrl(sensor.file.key) } returns
+                    "https://example.com/sensor-${index + 1}"
+            }
+        }
+
+        @Test
+        @Order(1)
+        @DisplayName("Should successfully get recording for owner")
+        fun `should return recording for owner`() {
+            val userId = IdGenerator.generateId("usr")
+            val recordingId = IdGenerator.generateId("rcd")
+
+            val sensor1 =
+                RecordingFactory.createSensor(recordingId = recordingId, userId = userId, index = 0)
+            val sensor2 =
+                RecordingFactory.createSensor(recordingId = recordingId, userId = userId, index = 1)
+
+            val recording =
+                RecordingFactory.createRecordingEntity(
+                    recordingId = recordingId,
+                    userId = userId,
+                    projectId = null,
+                    sensors = listOf(sensor1, sensor2),
+                )
+
+            setupSuccessfulGetRecordingMocks(recording)
+
+            val result = recordingService.getRecording(recordingId, userId)
+
+            result.isRight() shouldBe true
+            val response = result.getOrNull()
+            response!!.recordingId shouldBe recordingId
+            response.sensors.size shouldBe 2
+
+            verify(exactly = 1) { recordingRepository.findById(recordingId) }
+            verify(exactly = 1) { storageClient.generateGetUrl(recording.video.key) }
+            verify(exactly = 1) { storageClient.generateGetUrl(sensor1.file.key) }
+            verify(exactly = 1) { storageClient.generateGetUrl(sensor2.file.key) }
+            verify(exactly = 0) { projectRepository.findById(any()) }
+        }
+
+        @Test
+        @Order(2)
+        @DisplayName("Should successfully get recording when user has view access")
+        fun `should successfully return recording when user has view access`() {
+            val userId = IdGenerator.generateId("usr")
+            val recordingId = IdGenerator.generateId("rcd")
+            val projectId = IdGenerator.generateId("prj")
+
+            val sensor =
+                RecordingFactory.createSensor(recordingId = recordingId, userId = userId, index = 0)
+
+            val recording =
+                RecordingFactory.createRecordingEntity(
+                    recordingId = recordingId,
+                    userId = userId,
+                    projectId = projectId,
+                    sensors = listOf(sensor),
+                )
+
+            setupSuccessfulGetRecordingMocks(recording, userId = userId)
+
+            val result = recordingService.getRecording(recordingId, userId)
+
+            result.isRight() shouldBe true
+            val response = result.getOrNull()
+            response!!.recordingId shouldBe recordingId
+            response.sensors.size shouldBe 1
+
+            verify(exactly = 1) { recordingRepository.findById(recordingId) }
+            verify(exactly = 1) { projectRepository.findById(projectId) }
+            verify(exactly = 1) { storageClient.generateGetUrl(recording.video.key) }
+            verify(exactly = 1) { storageClient.generateGetUrl(sensor.file.key) }
+        }
+
+        @Test
+        @Order(3)
+        @DisplayName("Should error when recording not found")
+        fun `should return error when recording not found`() {
+            val userId = IdGenerator.generateId("usr")
+            val recordingId = IdGenerator.generateId("rcd")
+
+            every { recordingRepository.findById(recordingId) } returns Optional.empty()
+
+            val result = recordingService.getRecording(recordingId, userId)
+
+            result.isLeft() shouldBe true
+            result.leftOrNull().shouldBeInstanceOf<ResourceError.NotFoundError>()
+
+            verify(exactly = 1) { recordingRepository.findById(recordingId) }
+            verify(exactly = 0) { storageClient.generateGetUrl(any()) }
+            verify(exactly = 0) { projectRepository.findById(any()) }
+        }
+
+        @Test
+        @Order(4)
+        @DisplayName("Should error when user doesn't own recording")
+        fun `should return error when user doesn't own recording`() {
+            val ownerId = IdGenerator.generateId("usr")
+            val requestingUserId = IdGenerator.generateId("usr")
+            val recordingId = IdGenerator.generateId("rcd")
+
+            val recording =
+                RecordingFactory.createRecordingEntity(
+                    recordingId = recordingId,
+                    userId = ownerId,
+                    projectId = null,
+                )
+
+            every { recordingRepository.findById(recordingId) } returns Optional.of(recording)
+
+            val result = recordingService.getRecording(recordingId, requestingUserId)
+
+            result.isLeft() shouldBe true
+            result.leftOrNull().shouldBeInstanceOf<ResourceError.NotAllowedError>()
+
+            verify(exactly = 1) { recordingRepository.findById(recordingId) }
+            verify(exactly = 0) { storageClient.generateGetUrl(any()) }
+            verify(exactly = 0) { projectRepository.findById(any()) }
+        }
+
+        @Test
+        @Order(5)
+        @DisplayName("Should error when user does not have project view access")
+        fun `should return error when user does not have project view access`() {
+            val ownerId = IdGenerator.generateId("usr")
+            val requestingUserId = IdGenerator.generateId("usr")
+            val recordingId = IdGenerator.generateId("rcd")
+            val projectId = IdGenerator.generateId("prj")
+
+            val recording =
+                RecordingFactory.createRecordingEntity(
+                    recordingId = recordingId,
+                    userId = ownerId,
+                    projectId = projectId,
+                )
+
+            val project =
+                ProjectFactory.createProjectEntity(
+                    projectId = projectId,
+                    ownerId = ownerId,
+                    recordingIds = listOf(recordingId),
+                    users = emptyList()
+                )
+
+            every { recordingRepository.findById(recordingId) } returns Optional.of(recording)
+            every { projectRepository.findById(projectId) } returns Optional.of(project)
+
+            val result = recordingService.getRecording(recordingId, requestingUserId)
+
+            result.isLeft() shouldBe true
+            result.leftOrNull().shouldBeInstanceOf<ResourceError.NotAllowedError>()
+
+            verify(exactly = 1) { recordingRepository.findById(recordingId) }
+            verify(exactly = 1) { projectRepository.findById(projectId) }
+            verify(exactly = 0) { storageClient.generateGetUrl(any()) }
+        }
+
+        @Test
+        @Order(6)
+        @DisplayName("Should get recording with empty sensors")
+        fun `should return recording with empty sensors`() {
+            val userId = IdGenerator.generateId("usr")
+            val recordingId = IdGenerator.generateId("rcd")
+
+            val recording =
+                RecordingFactory.createRecordingEntity(
+                    recordingId = recordingId,
+                    userId = userId,
+                    projectId = null,
+                    sensors = emptyList(),
+                )
+
+            setupSuccessfulGetRecordingMocks(recording)
+
+            val result = recordingService.getRecording(recordingId, userId)
+
+            result.isRight() shouldBe true
+            val response = result.getOrNull()
+            response!!.recordingId shouldBe recordingId
+            response.sensors shouldBe emptyList()
+
+            verify(exactly = 1) { storageClient.generateGetUrl(recording.video.key) }
+        }
+
+        @Test
+        @Order(7)
+        @DisplayName("Should error when repository fails")
+        fun `should return error when repository fails`() {
+            val userId = IdGenerator.generateId("usr")
+            val recordingId = IdGenerator.generateId("rcd")
+
+            every { recordingRepository.findById(recordingId) } throws
+                RuntimeException("database failure")
+
+            val result = recordingService.getRecording(recordingId, userId)
+
+            result.isLeft() shouldBe true
+            result.leftOrNull().shouldBeInstanceOf<ResourceError.InternalError>()
+
+            verify(exactly = 1) { recordingRepository.findById(recordingId) }
+            verify(exactly = 0) { storageClient.generateGetUrl(any()) }
         }
     }
 }
