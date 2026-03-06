@@ -9,6 +9,7 @@ import com.openearable.api.project.interfaces.out.ProjectRepository
 import com.openearable.api.project.model.entity.ProjectEntity
 import com.openearable.api.recording.interfaces.out.RecordingRepository
 import com.openearable.api.recording.model.entity.RecordingEntity
+import com.openearable.api.recording.model.http.DuplicateRecordingRequest
 import com.openearable.api.recording.model.http.UpdateRecordingRequest
 import com.openearable.api.storage.interfaces.out.StorageClient
 import com.openearable.api.storage.model.dto.FileMetadata
@@ -1452,7 +1453,7 @@ class RecordingServiceTest : BaseServiceTest() {
                     projectId = projectId,
                     ownerId = ownerId,
                     recordingIds = listOf(recordingId),
-                    users = emptyList()
+                    users = emptyList(),
                 )
 
             every { recordingRepository.findById(recordingId) } returns Optional.of(recording)
@@ -1512,6 +1513,430 @@ class RecordingServiceTest : BaseServiceTest() {
 
             verify(exactly = 1) { recordingRepository.findById(recordingId) }
             verify(exactly = 0) { storageClient.generateGetUrl(any()) }
+        }
+    }
+
+    @Nested
+    @TestMethodOrder(MethodOrderer.OrderAnnotation::class)
+    @Order(7)
+    @DisplayName("Duplicate Recordings Tests")
+    inner class DuplicateRecordingsTest {
+        private fun setupSuccessfulDuplicateRecordingsMocks(
+            recordings: List<RecordingEntity>,
+            userId: String,
+            projectId: String? = null,
+        ) {
+            every { recordingRepository.findAllById(recordings.map { it.recordingId }) } returns
+                recordings
+
+            projectId?.let {
+                every { projectRepository.findById(it) } returns
+                    Optional.of(
+                        ProjectFactory.createProjectEntity(
+                            projectId = it,
+                            ownerId = userId,
+                            recordingIds = recordings.map { recording -> recording.recordingId },
+                        )
+                    )
+            }
+
+            every { storageClient.copyFile(any(), any()) } returns Unit
+            every { recordingRepository.saveAll(any<List<RecordingEntity>>()) } answers
+                {
+                    firstArg()
+                }
+            every { projectRepository.save(any()) } answers { firstArg() }
+            every { storageClient.generateGetUrl(any()) } returns "https://example.com/thumbnail"
+        }
+
+        @Test
+        @Order(1)
+        @DisplayName("Should successfully duplicate completed recordings")
+        fun `should successfully duplicate completed recordings`() {
+            val userId = IdGenerator.generateId("usr")
+
+            val recording1 =
+                RecordingFactory.createRecordingEntity(
+                    recordingId = IdGenerator.generateId("rcd"),
+                    userId = userId,
+                    projectId = null,
+                    uploadStatus = RecordingEntity.UploadStatus.COMPLETED,
+                )
+
+            val recording2 =
+                RecordingFactory.createRecordingEntity(
+                    recordingId = IdGenerator.generateId("rcd"),
+                    userId = userId,
+                    projectId = null,
+                    uploadStatus = RecordingEntity.UploadStatus.COMPLETED,
+                )
+
+            val recordings = listOf(recording1, recording2)
+            setupSuccessfulDuplicateRecordingsMocks(recordings, userId)
+
+            val request =
+                DuplicateRecordingRequest(
+                    recordingIds = recordings.map { it.recordingId },
+                    projectId = null,
+                )
+
+            val result = recordingService.duplicateRecordings(request, userId)
+
+            result.isRight() shouldBe true
+            val response = result.getOrNull()!!
+            response.size shouldBe 2
+            response.map { it.recordingId }.toSet().size shouldBe 2
+            response.map { it.recordingId } shouldNotBe recordings.map { it.recordingId }
+
+            verify(exactly = 1) { recordingRepository.findAllById(request.recordingIds) }
+            verify(exactly = 1) { recordingRepository.saveAll(any<List<RecordingEntity>>()) }
+            verify(exactly = 0) { projectRepository.findById(any()) }
+            verify(exactly = 0) { projectRepository.save(any()) }
+            verify(atLeast = 1) { storageClient.generateGetUrl(any()) }
+        }
+
+        @Test
+        @Order(2)
+        @DisplayName("Should successfully duplicate recordings when user has write access")
+        fun `should successfully duplicate recordings when user has write access`() {
+            val userId = IdGenerator.generateId("usr")
+            val projectId = IdGenerator.generateId("prj")
+
+            val recording1 =
+                RecordingFactory.createRecordingEntity(
+                    recordingId = IdGenerator.generateId("rcd"),
+                    userId = userId,
+                    projectId = projectId,
+                    uploadStatus = RecordingEntity.UploadStatus.COMPLETED,
+                )
+
+            val recording2 =
+                RecordingFactory.createRecordingEntity(
+                    recordingId = IdGenerator.generateId("rcd"),
+                    userId = userId,
+                    projectId = projectId,
+                    uploadStatus = RecordingEntity.UploadStatus.COMPLETED,
+                )
+
+            val recordings = listOf(recording1, recording2)
+            setupSuccessfulDuplicateRecordingsMocks(recordings, userId, projectId)
+
+            val request =
+                DuplicateRecordingRequest(
+                    recordingIds = recordings.map { it.recordingId },
+                    projectId = projectId,
+                )
+
+            val result = recordingService.duplicateRecordings(request, userId)
+
+            result.isRight() shouldBe true
+            val response = result.getOrNull()!!
+            response.size shouldBe 2
+
+            verify(exactly = 1) { recordingRepository.findAllById(request.recordingIds) }
+            verify(exactly = 1) { projectRepository.findById(projectId) }
+            verify(exactly = 1) { recordingRepository.saveAll(any<List<RecordingEntity>>()) }
+            verify(exactly = 1) { projectRepository.save(any()) }
+            verify(atLeast = 1) { storageClient.generateGetUrl(any()) }
+        }
+
+        @Test
+        @Order(3)
+        @DisplayName("Should error when project not found")
+        fun `should return error when project not found`() {
+            val userId = IdGenerator.generateId("usr")
+            val projectId = IdGenerator.generateId("prj")
+            val recordingId = IdGenerator.generateId("rcd")
+
+            every { recordingRepository.findAllById(listOf(recordingId)) } returns emptyList()
+            every { projectRepository.findById(projectId) } returns Optional.empty()
+
+            val request =
+                DuplicateRecordingRequest(recordingIds = listOf(recordingId), projectId = projectId)
+
+            val result = recordingService.duplicateRecordings(request, userId)
+
+            result.isLeft() shouldBe true
+            result.leftOrNull().shouldBeInstanceOf<ResourceError.NotFoundError>()
+
+            verify(exactly = 1) { recordingRepository.findAllById(listOf(recordingId)) }
+            verify(exactly = 1) { projectRepository.findById(projectId) }
+            verify(exactly = 0) { recordingRepository.saveAll(any<List<RecordingEntity>>()) }
+            verify(exactly = 0) { projectRepository.save(any()) }
+            verify(exactly = 0) { storageClient.generateGetUrl(any()) }
+        }
+
+        @Test
+        @Order(4)
+        @DisplayName("Should error when user has no write access to project")
+        fun `should return error when user has no write access to project`() {
+            val ownerId = IdGenerator.generateId("usr")
+            val requestingUserId = IdGenerator.generateId("usr")
+            val projectId = IdGenerator.generateId("prj")
+            val recordingId = IdGenerator.generateId("rcd")
+
+            val recording =
+                RecordingFactory.createRecordingEntity(
+                    recordingId = recordingId,
+                    userId = ownerId,
+                    projectId = projectId,
+                    uploadStatus = RecordingEntity.UploadStatus.COMPLETED,
+                )
+
+            val project =
+                ProjectFactory.createProjectEntity(
+                    projectId = projectId,
+                    ownerId = ownerId,
+                    recordingIds = listOf(recordingId),
+                    users =
+                        listOf(
+                            ProjectFactory.createProjectUser(
+                                userId = requestingUserId,
+                                role = ProjectEntity.ProjectRole.VIEWER,
+                            )
+                        ),
+                )
+
+            every { recordingRepository.findAllById(listOf(recordingId)) } returns listOf(recording)
+            every { projectRepository.findById(projectId) } returns Optional.of(project)
+
+            val request =
+                DuplicateRecordingRequest(recordingIds = listOf(recordingId), projectId = projectId)
+
+            val result = recordingService.duplicateRecordings(request, requestingUserId)
+
+            result.isLeft() shouldBe true
+            result.leftOrNull().shouldBeInstanceOf<ResourceError.NotAllowedError>()
+
+            verify(exactly = 1) { recordingRepository.findAllById(listOf(recordingId)) }
+            verify(exactly = 1) { projectRepository.findById(projectId) }
+            verify(exactly = 0) { recordingRepository.saveAll(any<List<RecordingEntity>>()) }
+            verify(exactly = 0) { projectRepository.save(any()) }
+        }
+
+        @Test
+        @Order(5)
+        @DisplayName("Should duplicate completed recordings by user")
+        fun `should duplicate completed recordings by user`() {
+            val userId = IdGenerator.generateId("usr")
+            val otherUserId = IdGenerator.generateId("usr")
+
+            val validRecording =
+                RecordingFactory.createRecordingEntity(
+                    recordingId = IdGenerator.generateId("rcd"),
+                    userId = userId,
+                    projectId = null,
+                    uploadStatus = RecordingEntity.UploadStatus.COMPLETED,
+                )
+
+            val pendingRecording =
+                RecordingFactory.createRecordingEntity(
+                    recordingId = IdGenerator.generateId("rcd"),
+                    userId = userId,
+                    projectId = null,
+                    uploadStatus = RecordingEntity.UploadStatus.PENDING,
+                )
+
+            val otherUsersRecording =
+                RecordingFactory.createRecordingEntity(
+                    recordingId = IdGenerator.generateId("rcd"),
+                    userId = otherUserId,
+                    projectId = null,
+                    uploadStatus = RecordingEntity.UploadStatus.COMPLETED,
+                )
+
+            val projectRecording =
+                RecordingFactory.createRecordingEntity(
+                    recordingId = IdGenerator.generateId("rcd"),
+                    userId = userId,
+                    projectId = IdGenerator.generateId("prj"),
+                    uploadStatus = RecordingEntity.UploadStatus.COMPLETED,
+                )
+
+            val allRecordings =
+                listOf(validRecording, pendingRecording, otherUsersRecording, projectRecording)
+
+            setupSuccessfulDuplicateRecordingsMocks(allRecordings, userId)
+
+            val request =
+                DuplicateRecordingRequest(
+                    recordingIds = allRecordings.map { it.recordingId },
+                    projectId = null,
+                )
+
+            val result = recordingService.duplicateRecordings(request, userId)
+
+            result.isRight() shouldBe true
+            val response = result.getOrNull()!!
+            response.size shouldBe 1
+
+            verify(exactly = 1) { recordingRepository.findAllById(request.recordingIds) }
+            verify(exactly = 1) {
+                recordingRepository.saveAll(match<List<RecordingEntity>> { it.size == 1 })
+            }
+            verify(exactly = 0) { projectRepository.findById(any()) }
+            verify(exactly = 0) { projectRepository.save(any()) }
+        }
+
+        @Test
+        @Order(6)
+        @DisplayName("Should duplicate completed recordings from the project")
+        fun `should duplicate completed recordings from the project`() {
+            val userId = IdGenerator.generateId("usr")
+            val projectId = IdGenerator.generateId("prj")
+            val otherProjectId = IdGenerator.generateId("prj")
+
+            val validRecording =
+                RecordingFactory.createRecordingEntity(
+                    recordingId = IdGenerator.generateId("rcd"),
+                    userId = userId,
+                    projectId = projectId,
+                    uploadStatus = RecordingEntity.UploadStatus.COMPLETED,
+                )
+
+            val pendingRecording =
+                RecordingFactory.createRecordingEntity(
+                    recordingId = IdGenerator.generateId("rcd"),
+                    userId = userId,
+                    projectId = projectId,
+                    uploadStatus = RecordingEntity.UploadStatus.PENDING,
+                )
+
+            val otherProjectRecording =
+                RecordingFactory.createRecordingEntity(
+                    recordingId = IdGenerator.generateId("rcd"),
+                    userId = userId,
+                    projectId = otherProjectId,
+                    uploadStatus = RecordingEntity.UploadStatus.COMPLETED,
+                )
+
+            val personalRecording =
+                RecordingFactory.createRecordingEntity(
+                    recordingId = IdGenerator.generateId("rcd"),
+                    userId = userId,
+                    projectId = null,
+                    uploadStatus = RecordingEntity.UploadStatus.COMPLETED,
+                )
+
+            val allRecordings =
+                listOf(validRecording, pendingRecording, otherProjectRecording, personalRecording)
+            setupSuccessfulDuplicateRecordingsMocks(allRecordings, userId, projectId)
+
+            val request =
+                DuplicateRecordingRequest(
+                    recordingIds = allRecordings.map { it.recordingId },
+                    projectId = projectId,
+                )
+
+            val result = recordingService.duplicateRecordings(request, userId)
+
+            result.isRight() shouldBe true
+            val response = result.getOrNull()!!
+            response.size shouldBe 1
+
+            verify(exactly = 1) { recordingRepository.findAllById(request.recordingIds) }
+            verify(exactly = 1) { projectRepository.findById(projectId) }
+            verify(exactly = 1) {
+                recordingRepository.saveAll(match<List<RecordingEntity>> { it.size == 1 })
+            }
+            verify(exactly = 1) { projectRepository.save(any()) }
+        }
+
+        @Test
+        @Order(7)
+        @DisplayName("Should return empty list when no recordings valid")
+        fun `should return empty list when no recordings valid`() {
+            val userId = IdGenerator.generateId("usr")
+
+            val pendingRecording =
+                RecordingFactory.createRecordingEntity(
+                    recordingId = IdGenerator.generateId("rcd"),
+                    userId = userId,
+                    projectId = null,
+                    uploadStatus = RecordingEntity.UploadStatus.PENDING,
+                )
+
+            setupSuccessfulDuplicateRecordingsMocks(listOf(pendingRecording), userId)
+
+            val request =
+                DuplicateRecordingRequest(
+                    recordingIds = listOf(pendingRecording.recordingId),
+                    projectId = null,
+                )
+
+            val result = recordingService.duplicateRecordings(request, userId)
+
+            result.isRight() shouldBe true
+            result.getOrNull() shouldBe emptyList()
+
+            verify(exactly = 1) {
+                recordingRepository.findAllById(listOf(pendingRecording.recordingId))
+            }
+            verify(exactly = 1) {
+                recordingRepository.saveAll(match<List<RecordingEntity>> { it.isEmpty() })
+            }
+            verify(exactly = 0) { storageClient.generateGetUrl(any()) }
+        }
+
+        @Test
+        @Order(8)
+        @DisplayName("Should return empty list when no recordings valid in project")
+        fun `should return empty list when no recordings valid in project`() {
+            val userId = IdGenerator.generateId("usr")
+            val projectId = IdGenerator.generateId("prj")
+
+            val pendingRecording =
+                RecordingFactory.createRecordingEntity(
+                    recordingId = IdGenerator.generateId("rcd"),
+                    userId = userId,
+                    projectId = projectId,
+                    uploadStatus = RecordingEntity.UploadStatus.PENDING,
+                )
+
+            setupSuccessfulDuplicateRecordingsMocks(listOf(pendingRecording), userId, projectId)
+
+            val request =
+                DuplicateRecordingRequest(
+                    recordingIds = listOf(pendingRecording.recordingId),
+                    projectId = projectId,
+                )
+
+            val result = recordingService.duplicateRecordings(request, userId)
+
+            result.isRight() shouldBe true
+            result.getOrNull() shouldBe emptyList()
+
+            verify(exactly = 1) {
+                recordingRepository.findAllById(listOf(pendingRecording.recordingId))
+            }
+            verify(exactly = 1) { projectRepository.findById(projectId) }
+            verify(exactly = 1) {
+                recordingRepository.saveAll(match<List<RecordingEntity>> { it.isEmpty() })
+            }
+            verify(exactly = 1) { projectRepository.save(any()) }
+            verify(exactly = 0) { storageClient.generateGetUrl(any()) }
+        }
+
+        @Test
+        @Order(9)
+        @DisplayName("Should error when repository fails")
+        fun `should return error when repository fails`() {
+            val userId = IdGenerator.generateId("usr")
+            val recordingId = IdGenerator.generateId("rcd")
+
+            every { recordingRepository.findAllById(listOf(recordingId)) } throws
+                RuntimeException("database failure")
+
+            val request =
+                DuplicateRecordingRequest(recordingIds = listOf(recordingId), projectId = null)
+
+            val result = recordingService.duplicateRecordings(request, userId)
+
+            result.isLeft() shouldBe true
+            result.leftOrNull().shouldBeInstanceOf<ResourceError.InternalError>()
+
+            verify(exactly = 1) { recordingRepository.findAllById(listOf(recordingId)) }
+            verify(exactly = 0) { recordingRepository.saveAll(any<List<RecordingEntity>>()) }
         }
     }
 }
