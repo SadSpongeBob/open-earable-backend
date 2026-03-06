@@ -19,6 +19,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestClassOrder
 import org.junit.jupiter.api.TestMethodOrder
 import software.amazon.awssdk.services.s3.S3Client
+import software.amazon.awssdk.services.s3.model.CopyObjectRequest
 import software.amazon.awssdk.services.s3.model.HeadObjectRequest
 import software.amazon.awssdk.services.s3.model.HeadObjectResponse
 import software.amazon.awssdk.services.s3.model.NoSuchKeyException
@@ -302,6 +303,47 @@ class StorageClientTest {
             result shouldBe null
 
             verify(exactly = 1) { s3Client.headObject(any<HeadObjectRequest>()) }
+        }
+    }
+
+    @Nested
+    @TestMethodOrder(MethodOrderer.OrderAnnotation::class)
+    @Order(4)
+    @DisplayName("Copy File Tests")
+    inner class CopyFileTest {
+        @Test
+        @Order(1)
+        @DisplayName("Should copy file successfully")
+        fun `should copy file`() {
+            val sourceKey = "videos/source.mp4"
+            val destinationKey = "videos/destination.mp4"
+
+            every { s3Client.copyObject(any<CopyObjectRequest>()) } returns mockk()
+
+            storageClientTest.copyFile(sourceKey, destinationKey)
+
+            verify(exactly = 1) { s3Client.copyObject(any<CopyObjectRequest>()) }
+        }
+
+        @Test
+        @Order(2)
+        @DisplayName("Should pass correct request values to copyObject")
+        fun `should pass correct copy request`() {
+            val sourceKey = "videos/source.mp4"
+            val destinationKey = "videos/destination.mp4"
+
+            val slot = slot<CopyObjectRequest>()
+
+            every { s3Client.copyObject(capture(slot)) } returns mockk()
+
+            storageClientTest.copyFile(sourceKey, destinationKey)
+
+            val request = slot.captured
+
+            request.sourceBucket() shouldBe bucketName
+            request.sourceKey() shouldBe sourceKey
+            request.destinationBucket() shouldBe bucketName
+            request.destinationKey() shouldBe destinationKey
         }
     }
 }
