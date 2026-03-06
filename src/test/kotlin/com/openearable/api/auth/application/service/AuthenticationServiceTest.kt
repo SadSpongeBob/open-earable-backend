@@ -6,11 +6,11 @@ import com.openearable.api.auth.model.http.AuthenticationRequest
 import com.openearable.api.auth.model.http.RefreshTokenRequest
 import com.openearable.api.auth.model.http.SignUpRequest
 import com.openearable.api.auth.model.http.UpdateProfileRequest
-import com.openearable.api.common.BaseServiceTest
-import com.openearable.api.common.factory.AuthFactory
-import com.openearable.api.common.factory.UserFactory
+import com.openearable.api.infrastructure.BaseServiceTest
+import com.openearable.api.factories.UnitUserFactory
 import com.openearable.api.common.model.error.ResourceError
 import com.openearable.api.common.model.util.IdGenerator
+import com.openearable.api.factories.AuthFactory
 import com.openearable.api.user.interfaces.out.UserRepository
 import com.openearable.api.user.model.entity.UserEntity
 import io.jsonwebtoken.ExpiredJwtException
@@ -76,7 +76,7 @@ class AuthenticationServiceTest : BaseServiceTest() {
             encodedPassword: String = "encodedPassword123",
         ): UserEntity {
             val createdUser =
-                UserFactory.createUserEntity(
+                UnitUserFactory.createUserEntity(
                     name = signUpRequest.name,
                     password = encodedPassword,
                     emailAddress = signUpRequest.emailAddress,
@@ -162,7 +162,7 @@ class AuthenticationServiceTest : BaseServiceTest() {
         @DisplayName("Should error when duplicate email")
         fun `should return error when register with duplicate email`() {
             val testEmail = "duplicate@example.com"
-            val existingUser = UserFactory.createUserEntity(emailAddress = testEmail)
+            val existingUser = UnitUserFactory.createUserEntity(emailAddress = testEmail)
 
             val signUpRequest = AuthFactory.createSignupRequest(emailAddress = testEmail)
 
@@ -213,7 +213,7 @@ class AuthenticationServiceTest : BaseServiceTest() {
             encodedPassword: String = "encodedPassword123",
         ): UserEntity {
             val createdUser =
-                UserFactory.createUserEntity(
+                UnitUserFactory.createUserEntity(
                     password = encodedPassword,
                     emailAddress = authenticationRequest.emailAddress,
                 )
@@ -368,7 +368,7 @@ class AuthenticationServiceTest : BaseServiceTest() {
         fun `should return error when generate token failed`() {
             val request = AuthFactory.createAuthenticationRequest()
 
-            val createdUser = UserFactory.createUserEntity(emailAddress = request.emailAddress)
+            val createdUser = UnitUserFactory.createUserEntity(emailAddress = request.emailAddress)
 
             every { userDetails.username } returns createdUser.userId
 
@@ -585,7 +585,7 @@ class AuthenticationServiceTest : BaseServiceTest() {
     inner class UpdateUserTest {
         private fun setupSuccessfulUpdateMocks(request: UpdateProfileRequest, userId: String) {
             val encodedPassword = "encodedPassword123!"
-            val user = UserFactory.createUserEntity(userId = userId)
+            val user = UnitUserFactory.createUserEntity(userId = userId)
             every { passwordEncoder.encode(request.password) } returns encodedPassword
             every { userRepository.findById(userId) } returns Optional.of(user)
             every {
@@ -665,7 +665,7 @@ class AuthenticationServiceTest : BaseServiceTest() {
         fun `should successfully update user when email not changed`() {
             val email = AuthFactory.generateEmail()
             val userId = IdGenerator.generateId("usr")
-            val existingUser = UserFactory.createUserEntity(userId = userId, emailAddress = email)
+            val existingUser = UnitUserFactory.createUserEntity(userId = userId, emailAddress = email)
 
             every { passwordEncoder.encode(any()) } returns "encodedPassword!"
             every { userRepository.findById(userId) } returns Optional.of(existingUser)
@@ -703,7 +703,7 @@ class AuthenticationServiceTest : BaseServiceTest() {
         @DisplayName("Should error when duplicate email")
         fun `should return error when register with duplicate email`() {
             val testEmail = "duplicate@example.com"
-            val existingUser = UserFactory.createUserEntity(emailAddress = testEmail)
+            val existingUser = UnitUserFactory.createUserEntity(emailAddress = testEmail)
 
             val userId = IdGenerator.generateId("usr")
             val request = AuthFactory.createUpdateProfileRequest(emailAddress = testEmail)

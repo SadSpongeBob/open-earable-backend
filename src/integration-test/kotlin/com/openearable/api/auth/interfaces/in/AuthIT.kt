@@ -7,7 +7,7 @@ import com.openearable.api.auth.interfaces.out.RefreshTokenRepository
 import com.openearable.api.auth.model.entity.RefreshTokenEntity
 import com.openearable.api.common.model.util.IdGenerator
 import com.openearable.api.factories.AuthFactory
-import com.openearable.api.factories.UserFactory
+import com.openearable.api.factories.IntegrationUserFactory
 import com.openearable.api.infrastructure.RestTestClient
 import com.openearable.api.user.interfaces.out.UserRepository
 import com.openearable.api.user.model.entity.UserEntity
@@ -37,7 +37,7 @@ class AuthIT(
     @Autowired private lateinit var tokenService: TokenService
     @Autowired private lateinit var refreshTokenRepository: RefreshTokenRepository
     @Autowired private lateinit var userRepository: UserRepository
-    @Autowired private lateinit var userFactory: UserFactory
+    @Autowired private lateinit var userFactory: IntegrationUserFactory
     @MockkBean @Autowired private lateinit var emailClient: EmailClient
 
     private fun generateToken(

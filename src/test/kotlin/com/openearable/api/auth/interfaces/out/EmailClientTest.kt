@@ -1,6 +1,6 @@
 package com.openearable.api.auth.interfaces.out
 
-import com.openearable.api.common.factory.AuthFactory
+import com.openearable.api.factories.AuthFactory
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
