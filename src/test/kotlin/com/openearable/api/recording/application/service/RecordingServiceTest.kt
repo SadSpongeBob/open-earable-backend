@@ -1,10 +1,10 @@
 package com.openearable.api.recording.application.service
 
-import com.openearable.api.common.BaseServiceTest
-import com.openearable.api.common.factory.ProjectFactory
-import com.openearable.api.common.factory.RecordingFactory
+import com.openearable.api.infrastructure.BaseServiceTest
+import com.openearable.api.factories.ProjectFactory
 import com.openearable.api.common.model.error.ResourceError
 import com.openearable.api.common.model.util.IdGenerator
+import com.openearable.api.factories.RecordingFactory
 import com.openearable.api.project.interfaces.out.ProjectRepository
 import com.openearable.api.project.model.entity.ProjectEntity
 import com.openearable.api.recording.interfaces.out.RecordingRepository
@@ -573,7 +573,7 @@ class RecordingServiceTest : BaseServiceTest() {
 
             setupSuccessfulUploadMocks(recording)
 
-            val request = RecordingFactory.createUpdateRequest(name = newName)
+            val request = RecordingFactory.createUpdateRecordingRequest(name = newName)
 
             val result = recordingService.updateRecording(recordingId, request, userId)
 
@@ -612,7 +612,7 @@ class RecordingServiceTest : BaseServiceTest() {
 
             setupSuccessfulUploadMocks(recording)
 
-            val request = RecordingFactory.createUpdateRequest(name = newName)
+            val request = RecordingFactory.createUpdateRecordingRequest(name = newName)
 
             val result = recordingService.updateRecording(recordingId, request, userId)
 
@@ -644,7 +644,7 @@ class RecordingServiceTest : BaseServiceTest() {
 
             every { recordingRepository.findById(recordingId) } returns Optional.empty()
 
-            val request = RecordingFactory.createUpdateRequest()
+            val request = RecordingFactory.createUpdateRecordingRequest()
 
             val result = recordingService.updateRecording(recordingId, request, userId)
 
@@ -674,7 +674,7 @@ class RecordingServiceTest : BaseServiceTest() {
 
             every { recordingRepository.findById(recordingId) } returns Optional.of(recording)
 
-            val request = RecordingFactory.createUpdateRequest()
+            val request = RecordingFactory.createUpdateRecordingRequest()
 
             val result = recordingService.updateRecording(recordingId, request, requestingUserId)
 
@@ -762,7 +762,7 @@ class RecordingServiceTest : BaseServiceTest() {
                     )
                 )
 
-            val request = RecordingFactory.createUpdateRequest()
+            val request = RecordingFactory.createUpdateRecordingRequest()
 
             val result = recordingService.updateRecording(recordingId, request, userId)
 
@@ -813,7 +813,7 @@ class RecordingServiceTest : BaseServiceTest() {
             every { recordingRepository.findAllByUserId(userId) } returns
                 listOf(recording, duplicateRecording)
 
-            val request = RecordingFactory.createUpdateRequest(name = duplicateName)
+            val request = RecordingFactory.createUpdateRecordingRequest(name = duplicateName)
 
             val result = recordingService.updateRecording(recordingId, request, userId)
 
@@ -843,7 +843,7 @@ class RecordingServiceTest : BaseServiceTest() {
 
             setupSuccessfulUploadMocks(recording)
 
-            val request = RecordingFactory.createUpdateRequest(name = sameName)
+            val request = RecordingFactory.createUpdateRecordingRequest(name = sameName)
 
             val result = recordingService.updateRecording(recordingId, request, userId)
 
@@ -894,7 +894,7 @@ class RecordingServiceTest : BaseServiceTest() {
             every { recordingRepository.findById(recordingId) } throws
                 RuntimeException("database failure")
 
-            val request = RecordingFactory.createUpdateRequest()
+            val request = RecordingFactory.createUpdateRecordingRequest()
 
             val result = recordingService.updateRecording(recordingId, request, userId)
 

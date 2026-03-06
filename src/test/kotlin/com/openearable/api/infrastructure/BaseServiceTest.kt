@@ -1,4 +1,4 @@
-package com.openearable.api.common
+package com.openearable.api.infrastructure
 
 import io.github.serpro69.kfaker.Faker
 

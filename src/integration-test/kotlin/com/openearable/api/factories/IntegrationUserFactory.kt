@@ -6,7 +6,7 @@ import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.stereotype.Component
 
 @Component
-class UserFactory(private val encoder: PasswordEncoder) {
+class IntegrationUserFactory(private val encoder: PasswordEncoder) {
     fun createUserEntity(
         userId: String = IdGenerator.generateId("usr"),
         emailAddress: String = AuthFactory.generateEmail(),
