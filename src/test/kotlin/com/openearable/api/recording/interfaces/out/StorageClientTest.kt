@@ -20,6 +20,7 @@ import org.junit.jupiter.api.TestClassOrder
 import org.junit.jupiter.api.TestMethodOrder
 import software.amazon.awssdk.services.s3.S3Client
 import software.amazon.awssdk.services.s3.model.CopyObjectRequest
+import software.amazon.awssdk.services.s3.model.DeleteObjectRequest
 import software.amazon.awssdk.services.s3.model.HeadObjectRequest
 import software.amazon.awssdk.services.s3.model.HeadObjectResponse
 import software.amazon.awssdk.services.s3.model.NoSuchKeyException
@@ -344,6 +345,43 @@ class StorageClientTest {
             request.sourceKey() shouldBe sourceKey
             request.destinationBucket() shouldBe bucketName
             request.destinationKey() shouldBe destinationKey
+        }
+    }
+
+    @Nested
+    @TestMethodOrder(MethodOrderer.OrderAnnotation::class)
+    @Order(5)
+    @DisplayName("Delete File Tests")
+    inner class DeleteFileTest {
+        @Test
+        @Order(1)
+        @DisplayName("Should delete file successfully")
+        fun `should delete file`() {
+            val key = "videos/test.mp4"
+
+            every { s3Client.deleteObject(any<DeleteObjectRequest>()) } returns mockk()
+
+            storageClientTest.deleteFile(key)
+
+            verify(exactly = 1) { s3Client.deleteObject(any<DeleteObjectRequest>()) }
+        }
+
+        @Test
+        @Order(2)
+        @DisplayName("Should pass correct bucket and key to deleteObject")
+        fun `should pass correct request to deleteObject`() {
+            val key = "videos/test.mp4"
+
+            val slot = slot<DeleteObjectRequest>()
+
+            every { s3Client.deleteObject(capture(slot)) } returns mockk()
+
+            storageClientTest.deleteFile(key)
+
+            val request = slot.captured
+
+            request.bucket() shouldBe bucketName
+            request.key() shouldBe key
         }
     }
 }
