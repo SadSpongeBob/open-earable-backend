@@ -1044,4 +1044,234 @@ class RecordingServiceTest : BaseServiceTest() {
             verify(exactly = 0) { storageClient.generateGetUrl(any()) }
         }
     }
+
+    @Nested
+    @TestMethodOrder(MethodOrderer.OrderAnnotation::class)
+    @Order(5)
+    @DisplayName("Delete Recording Tests")
+    inner class DeleteRecordingTest {
+        @Test
+        @Order(1)
+        @DisplayName("Should successfully delete recording")
+        fun `should successfully delete recording`() {
+            val userId = IdGenerator.generateId("usr")
+            val recordingId = IdGenerator.generateId("rcd")
+
+            val sensor1 = RecordingFactory.createSensor()
+            val sensor2 = RecordingFactory.createSensor()
+
+            val recording =
+                RecordingFactory.createRecordingEntity(
+                    recordingId = recordingId,
+                    userId = userId,
+                    projectId = null,
+                    sensors = listOf(sensor1, sensor2),
+                    thumbnailKey = S3KeyFactory.imageKey(userId, "thumbnail"),
+                )
+
+            every { recordingRepository.findById(recordingId) } returns Optional.of(recording)
+            every { storageClient.deleteFile(any()) } returns Unit
+            every { recordingRepository.delete(recording) } returns Unit
+
+            val result = recordingService.deleteRecording(recordingId, userId)
+
+            result.isRight() shouldBe true
+
+            verify(exactly = 1) { recordingRepository.findById(recordingId) }
+            verify(exactly = 1) { storageClient.deleteFile(recording.video.key) }
+            verify(exactly = 1) { storageClient.deleteFile(sensor1.file.key) }
+            verify(exactly = 1) { storageClient.deleteFile(sensor2.file.key) }
+            verify(exactly = 1) { storageClient.deleteFile(recording.thumbnailKey!!) }
+            verify(exactly = 1) { recordingRepository.delete(recording) }
+            verify(exactly = 0) { projectRepository.findById(any()) }
+            verify(exactly = 0) { projectRepository.save(any()) }
+        }
+
+        @Test
+        @Order(2)
+        @DisplayName("Should successfully delete recording without sensors or thumbnail")
+        fun `should successfully delete recording without sensors or thumbnail`() {
+            val userId = IdGenerator.generateId("usr")
+            val recordingId = IdGenerator.generateId("rcd")
+
+            val recording =
+                RecordingFactory.createRecordingEntity(
+                    recordingId = recordingId,
+                    userId = userId,
+                    projectId = null,
+                    sensors = emptyList(),
+                    thumbnailKey = null,
+                )
+
+            every { recordingRepository.findById(recordingId) } returns Optional.of(recording)
+            every { storageClient.deleteFile(any()) } returns Unit
+            every { recordingRepository.delete(recording) } returns Unit
+
+            val result = recordingService.deleteRecording(recordingId, userId)
+
+            result.isRight() shouldBe true
+
+            verify(exactly = 1) { storageClient.deleteFile(recording.video.key) }
+            verify(exactly = 0) { storageClient.deleteFile(match { it != recording.video.key }) }
+            verify(exactly = 1) { recordingRepository.delete(recording) }
+        }
+
+        @Test
+        @Order(3)
+        @DisplayName("Should successfully delete project recording when user has write access")
+        fun `should successfully delete project recording when user has write access`() {
+            val userId = IdGenerator.generateId("usr")
+            val recordingId = IdGenerator.generateId("rcd")
+            val projectId = IdGenerator.generateId("prj")
+
+            val recording =
+                RecordingFactory.createRecordingEntity(
+                    recordingId = recordingId,
+                    userId = userId,
+                    projectId = projectId,
+                    sensors = emptyList(),
+                )
+
+            val project =
+                ProjectFactory.createProjectEntity(
+                    projectId = projectId,
+                    ownerId = userId,
+                    recordingIds = listOf(recordingId, IdGenerator.generateId("rcd")),
+                )
+
+            every { recordingRepository.findById(recordingId) } returns Optional.of(recording)
+            every { projectRepository.findById(projectId) } returns Optional.of(project)
+            every { projectRepository.save(any()) } answers { firstArg() }
+            every { storageClient.deleteFile(any()) } returns Unit
+            every { recordingRepository.delete(recording) } returns Unit
+
+            val result = recordingService.deleteRecording(recordingId, userId)
+
+            result.isRight() shouldBe true
+            project.recordingIds.contains(recordingId) shouldBe false
+
+            verify(exactly = 1) { recordingRepository.findById(recordingId) }
+            verify(exactly = 1) { projectRepository.findById(projectId) }
+            verify(exactly = 1) {
+                projectRepository.save(
+                    match { it.projectId == projectId && !it.recordingIds.contains(recordingId) }
+                )
+            }
+            verify(exactly = 1) { storageClient.deleteFile(recording.video.key) }
+            verify(exactly = 1) { storageClient.deleteFile(recording.thumbnailKey!!) }
+            verify(exactly = 1) { recordingRepository.delete(recording) }
+        }
+
+        @Test
+        @Order(4)
+        @DisplayName("Should error when recording not found")
+        fun `should return error when recording not found`() {
+            val userId = IdGenerator.generateId("usr")
+            val recordingId = IdGenerator.generateId("rcd")
+
+            every { recordingRepository.findById(recordingId) } returns Optional.empty()
+
+            val result = recordingService.deleteRecording(recordingId, userId)
+
+            result.isLeft() shouldBe true
+            result.leftOrNull().shouldBeInstanceOf<ResourceError.NotFoundError>()
+
+            verify(exactly = 1) { recordingRepository.findById(recordingId) }
+            verify(exactly = 0) { projectRepository.findById(any()) }
+            verify(exactly = 0) { storageClient.deleteFile(any()) }
+            verify(exactly = 0) { recordingRepository.delete(any()) }
+        }
+
+        @Test
+        @Order(5)
+        @DisplayName("Should error when user does not own recording")
+        fun `should return error when user does not own recording`() {
+            val ownerId = IdGenerator.generateId("usr")
+            val requestingUserId = IdGenerator.generateId("usr")
+            val recordingId = IdGenerator.generateId("rcd")
+
+            val recording =
+                RecordingFactory.createRecordingEntity(
+                    recordingId = recordingId,
+                    userId = ownerId,
+                    projectId = null,
+                )
+
+            every { recordingRepository.findById(recordingId) } returns Optional.of(recording)
+
+            val result = recordingService.deleteRecording(recordingId, requestingUserId)
+
+            result.isLeft() shouldBe true
+            result.leftOrNull().shouldBeInstanceOf<ResourceError.NotAllowedError>()
+
+            verify(exactly = 1) { recordingRepository.findById(recordingId) }
+            verify(exactly = 0) { projectRepository.findById(any()) }
+            verify(exactly = 0) { storageClient.deleteFile(any()) }
+            verify(exactly = 0) { recordingRepository.delete(any()) }
+        }
+
+        @Test
+        @Order(6)
+        @DisplayName("Should error when user does not have write access to project recording")
+        fun `should return error when user does not have write access to project recording`() {
+            val ownerId = IdGenerator.generateId("usr")
+            val requestingUserId = IdGenerator.generateId("usr")
+            val recordingId = IdGenerator.generateId("rcd")
+            val projectId = IdGenerator.generateId("prj")
+
+            val recording =
+                RecordingFactory.createRecordingEntity(
+                    recordingId = recordingId,
+                    userId = ownerId,
+                    projectId = projectId,
+                )
+
+            val project =
+                ProjectFactory.createProjectEntity(
+                    projectId = projectId,
+                    ownerId = ownerId,
+                    recordingIds = listOf(recordingId),
+                    users =
+                        listOf(
+                            ProjectFactory.createProjectUser(
+                                userId = requestingUserId,
+                                role = ProjectEntity.ProjectRole.VIEWER,
+                            )
+                        ),
+                )
+
+            every { recordingRepository.findById(recordingId) } returns Optional.of(recording)
+            every { projectRepository.findById(projectId) } returns Optional.of(project)
+
+            val result = recordingService.deleteRecording(recordingId, requestingUserId)
+
+            result.isLeft() shouldBe true
+            result.leftOrNull().shouldBeInstanceOf<ResourceError.NotAllowedError>()
+
+            verify(exactly = 1) { projectRepository.findById(projectId) }
+            verify(exactly = 0) { projectRepository.save(any()) }
+            verify(exactly = 0) { storageClient.deleteFile(any()) }
+            verify(exactly = 0) { recordingRepository.delete(any()) }
+        }
+
+        @Test
+        @Order(8)
+        @DisplayName("Should error when repository fails")
+        fun `should return error when repository fails`() {
+            val userId = IdGenerator.generateId("usr")
+            val recordingId = IdGenerator.generateId("rcd")
+
+            every { recordingRepository.findById(recordingId) } throws
+                RuntimeException("database failure")
+
+            val result = recordingService.deleteRecording(recordingId, userId)
+
+            result.isLeft() shouldBe true
+            result.leftOrNull().shouldBeInstanceOf<ResourceError.InternalError>()
+
+            verify(exactly = 1) { recordingRepository.findById(recordingId) }
+            verify(exactly = 0) { storageClient.deleteFile(any()) }
+            verify(exactly = 0) { recordingRepository.delete(any()) }
+        }
+    }
 }
