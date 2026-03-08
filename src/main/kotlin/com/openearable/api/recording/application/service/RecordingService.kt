@@ -585,6 +585,7 @@ class RecordingService(
             sensors = sensors,
             video = video,
             thumbnailKey = thumbnailKey,
+            userId = userId
         )
     }
 
