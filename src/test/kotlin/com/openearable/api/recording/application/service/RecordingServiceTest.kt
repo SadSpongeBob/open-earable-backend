@@ -1,10 +1,10 @@
 package com.openearable.api.recording.application.service
 
-import com.openearable.api.infrastructure.BaseServiceTest
-import com.openearable.api.factories.ProjectFactory
 import com.openearable.api.common.model.error.ResourceError
 import com.openearable.api.common.model.util.IdGenerator
+import com.openearable.api.factories.ProjectFactory
 import com.openearable.api.factories.RecordingFactory
+import com.openearable.api.infrastructure.BaseServiceTest
 import com.openearable.api.project.interfaces.out.ProjectRepository
 import com.openearable.api.project.model.entity.ProjectEntity
 import com.openearable.api.recording.interfaces.out.RecordingRepository
@@ -16,11 +16,14 @@ import com.openearable.api.storage.model.dto.FileMetadata
 import com.openearable.api.storage.model.dto.PresignedPut
 import com.openearable.api.storage.model.utils.S3KeyFactory
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
+import io.kotest.matchers.collections.shouldHaveSize
+import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.slot
 import io.mockk.verify
 import java.util.*
 import org.junit.jupiter.api.ClassOrderer
@@ -1613,7 +1616,6 @@ class RecordingServiceTest : BaseServiceTest() {
             val recording2 =
                 RecordingFactory.createRecordingEntity(
                     recordingId = IdGenerator.generateId("rcd"),
-                    userId = userId,
                     projectId = projectId,
                     uploadStatus = RecordingEntity.UploadStatus.COMPLETED,
                 )
@@ -1632,10 +1634,22 @@ class RecordingServiceTest : BaseServiceTest() {
             result.isRight() shouldBe true
             val response = result.getOrNull()!!
             response.size shouldBe 2
+            response.forEach { it.userId shouldBe userId }
 
             verify(exactly = 1) { recordingRepository.findAllById(request.recordingIds) }
             verify(exactly = 1) { projectRepository.findById(projectId) }
-            verify(exactly = 1) { recordingRepository.saveAll(any<List<RecordingEntity>>()) }
+
+            val savedSlot = slot<List<RecordingEntity>>()
+            verify(exactly = 1) { recordingRepository.saveAll(capture(savedSlot)) }
+
+            val saved = savedSlot.captured
+            saved shouldHaveSize 2
+            saved.forEach { entity ->
+                entity.userId shouldBe userId
+                entity.projectId shouldBe projectId
+                request.recordingIds shouldNotContain entity.recordingId
+            }
+
             verify(exactly = 1) { projectRepository.save(any()) }
             verify(atLeast = 1) { storageClient.generateGetUrl(any()) }
         }
