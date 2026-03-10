@@ -120,6 +120,7 @@ class RecordingService(
                     }
 
                     if (!validateVideo(recording.video)) {
+                        updateUploadStatus(recording, RecordingEntity.UploadStatus.FAILED)
                         return@catch ResourceError.BadRequestError(
                                 "Uploaded video does not match the declared metadata"
                             )
@@ -128,6 +129,7 @@ class RecordingService(
 
                     recording.sensors.forEach { sensor ->
                         if (!validateSensor(sensor)) {
+                            updateUploadStatus(recording, RecordingEntity.UploadStatus.FAILED)
                             return@catch ResourceError.BadRequestError(
                                     "Uploaded sensor with sensorId: ${sensor.sensorId} does not match the declared metadata"
                                 )
@@ -583,6 +585,7 @@ class RecordingService(
             sensors = sensors,
             video = video,
             thumbnailKey = thumbnailKey,
+            userId = userId
         )
     }
 

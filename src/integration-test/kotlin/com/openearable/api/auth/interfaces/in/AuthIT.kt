@@ -1,18 +1,20 @@
 package com.openearable.api.auth.interfaces.`in`
 
+import com.ninjasquad.springmockk.MockkBean
 import com.openearable.api.auth.application.service.TokenService
+import com.openearable.api.auth.interfaces.out.EmailClient
 import com.openearable.api.auth.interfaces.out.RefreshTokenRepository
 import com.openearable.api.auth.model.entity.RefreshTokenEntity
-import com.openearable.api.auth.model.http.SignUpRequest
 import com.openearable.api.common.model.util.IdGenerator
 import com.openearable.api.factories.AuthFactory
-import com.openearable.api.factories.UserFactory
+import com.openearable.api.factories.IntegrationUserFactory
 import com.openearable.api.infrastructure.RestTestClient
 import com.openearable.api.user.interfaces.out.UserRepository
 import com.openearable.api.user.model.entity.UserEntity
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.string.shouldNotHaveLength
+import io.mockk.every
 import java.util.*
 import org.json.JSONObject
 import org.junit.jupiter.api.ClassOrderer
@@ -29,13 +31,14 @@ import org.springframework.http.HttpStatus
 
 @TestClassOrder(ClassOrderer.OrderAnnotation::class)
 @DisplayName("Auth Module Tester")
-class AuthTest(
+class AuthIT(
     @Value("\${auth.jwt.refreshTokenExpiration}") private val refreshTokenExpiration: Long
 ) : RestTestClient() {
     @Autowired private lateinit var tokenService: TokenService
     @Autowired private lateinit var refreshTokenRepository: RefreshTokenRepository
     @Autowired private lateinit var userRepository: UserRepository
-    @Autowired private lateinit var userFactory: UserFactory
+    @Autowired private lateinit var userFactory: IntegrationUserFactory
+    @MockkBean @Autowired private lateinit var emailClient: EmailClient
 
     private fun generateToken(
         userId: String,
@@ -125,7 +128,7 @@ class AuthTest(
 
         private fun registerUser(
             userId: String = IdGenerator.generateId("usr"),
-            emailAddress: String = "test.${UUID.randomUUID()}@example.com",
+            emailAddress: String = AuthFactory.generateEmail(),
             password: String = "StrongPassword123!",
         ): UserEntity {
 
@@ -154,35 +157,19 @@ class AuthTest(
         @Order(2)
         @DisplayName("Register Bad Request Error Test")
         fun `should return 400 when register`() {
-            val invalidNameRequest =
-                SignUpRequest(
-                    name = "12345",
-                    emailAddress = "test.${UUID.randomUUID()}@example.com",
-                    password = "StrongPassword123!",
-                )
-
+            val invalidNameRequest = AuthFactory.createSignupRequest(name = "12345")
             val invalidNameResponse = post<String>("/auth/register", invalidNameRequest, null)
-            invalidNameResponse.statusCode shouldBe HttpStatus.BAD_REQUEST
 
             val invalidEmailRequest =
-                SignUpRequest(
-                    name = faker.name.firstName(),
-                    emailAddress = "badEmAil.example.com",
-                    password = "StrongPassword123!",
-                )
-
+                AuthFactory.createSignupRequest(emailAddress = "badEmAil.example.com")
             val invalidEmailResponse = post<String>("/auth/register", invalidEmailRequest, null)
-            invalidEmailResponse.statusCode shouldBe HttpStatus.BAD_REQUEST
 
-            val invalidPasswordRequest =
-                SignUpRequest(
-                    name = faker.name.firstName(),
-                    emailAddress = "test.${UUID.randomUUID()}@example.com",
-                    password = "invalid password",
-                )
-
+            val invalidPasswordRequest = AuthFactory.createSignupRequest(password = "bad password")
             val invalidPasswordResponse =
                 post<String>("/auth/register", invalidPasswordRequest, null)
+
+            invalidNameResponse.statusCode shouldBe HttpStatus.BAD_REQUEST
+            invalidEmailResponse.statusCode shouldBe HttpStatus.BAD_REQUEST
             invalidPasswordResponse.statusCode shouldBe HttpStatus.BAD_REQUEST
         }
 
@@ -190,7 +177,7 @@ class AuthTest(
         @Order(3)
         @DisplayName("Register Conflict Error Test")
         fun `should return 409 when register`() {
-            val emailAddress = "test.${UUID.randomUUID()}@example.com"
+            val emailAddress = AuthFactory.generateEmail()
             registerUser(emailAddress = emailAddress)
 
             val request = AuthFactory.createSignupRequest(emailAddress = emailAddress)
@@ -203,7 +190,7 @@ class AuthTest(
         @Order(4)
         @DisplayName("Authenticate Successful Test")
         fun `should return 200 when authenticate`() {
-            val email = "test.${UUID.randomUUID()}@example.com"
+            val email = AuthFactory.generateEmail()
             val password = "StrongPassword123!"
             registerUser(emailAddress = email, password = password)
 
@@ -236,7 +223,7 @@ class AuthTest(
         @Order(6)
         @DisplayName("Authenticate Unauthorized Error Test")
         fun `should return 401 when authenticate`() {
-            val email = "test.${UUID.randomUUID()}@example.com"
+            val email = AuthFactory.generateEmail()
             registerUser(emailAddress = email)
             val password = "invalidPassword"
 
@@ -308,6 +295,82 @@ class AuthTest(
             val request = AuthFactory.createRefreshTokenRequest(token = token)
             val response = post<String>("/auth/refresh", request, null)
             response.statusCode shouldBe HttpStatus.UNAUTHORIZED
+        }
+
+        @Test
+        @Order(10)
+        @DisplayName("Reset Password Successful Test")
+        fun `should return 204 when reset password`() {
+            every { emailClient.sendEmail(any(), any()) } returns Unit
+
+            val email = AuthFactory.generateEmail()
+            registerUser(emailAddress = email)
+
+            val response = delete<String>("/auth/$email/reset-password", null)
+            response.statusCode shouldBe HttpStatus.NO_CONTENT
+        }
+
+        @Test
+        @Order(11)
+        @DisplayName("Reset Password Invalid Email Error Test")
+        fun `should return 404 when reset password`() {
+            val email = AuthFactory.generateEmail()
+
+            val response = delete<String>("/auth/$email/reset-password", null)
+            response.statusCode shouldBe HttpStatus.NOT_FOUND
+        }
+
+        @Test
+        @Order(12)
+        @DisplayName("Update User Successful Test")
+        fun `should return 204 when update user`() {
+            val user = registerUser()
+
+            val request = AuthFactory.createUpdateProfileRequest()
+
+            val response = put<String>("/auth/update", request, userId = user.userId)
+            response.statusCode shouldBe HttpStatus.NO_CONTENT
+
+            val updated =
+                userRepository.findById(user.userId).orElseThrow {
+                    AssertionError("user not found")
+                }
+            updated.name shouldBe request.name
+            updated.emailAddress shouldBe request.emailAddress
+        }
+
+        @Test
+        @Order(13)
+        @DisplayName("Update User Invalid Request Error Test")
+        fun `should return 400 when update user`() {
+            val blankNameRequest = AuthFactory.createUpdateProfileRequest(name = "12345")
+            val blankNameResponse = put<String>("/auth/update", blankNameRequest)
+
+            val invalidEmailRequest =
+                AuthFactory.createUpdateProfileRequest(emailAddress = "badEmAil.example.com")
+            val invalidEmailResponse = put<String>("/auth/update", invalidEmailRequest)
+
+            val invalidPasswordRequest =
+                AuthFactory.createUpdateProfileRequest(password = "bad password")
+            val invalidPasswordResponse = put<String>("/auth/update", invalidPasswordRequest)
+
+            blankNameResponse.statusCode shouldBe HttpStatus.BAD_REQUEST
+            invalidEmailResponse.statusCode shouldBe HttpStatus.BAD_REQUEST
+            invalidPasswordResponse.statusCode shouldBe HttpStatus.BAD_REQUEST
+        }
+
+        @Test
+        @Order(14)
+        @DisplayName("Update User Conflict Error Test")
+        fun `should return 409 when update user`() {
+            val user = registerUser()
+
+            val conflictingEmail = AuthFactory.generateEmail()
+            registerUser(emailAddress = conflictingEmail)
+
+            val request = AuthFactory.createUpdateProfileRequest(emailAddress = conflictingEmail)
+            val response = put<String>("/auth/update", request, userId = user.userId)
+            response.statusCode shouldBe HttpStatus.CONFLICT
         }
     }
 }
