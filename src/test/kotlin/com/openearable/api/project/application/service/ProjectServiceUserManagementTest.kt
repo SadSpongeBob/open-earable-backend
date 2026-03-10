@@ -1,7 +1,7 @@
 package com.openearable.api.project.application.service
 
-import com.openearable.api.common.BaseServiceTest
-import com.openearable.api.common.TestDataFactory
+import com.openearable.api.infrastructure.BaseServiceTest
+import com.openearable.api.factories.TestDataFactory
 import com.openearable.api.common.model.error.ResourceError
 import com.openearable.api.common.model.util.IdGenerator
 import com.openearable.api.project.interfaces.out.ProjectRepository
@@ -18,7 +18,6 @@ import io.kotest.matchers.types.shouldBeInstanceOf
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
-import io.mockk.verifyOrder
 import java.util.Optional
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Nested
