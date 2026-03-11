@@ -107,4 +107,5 @@ abstract class RestTestClient : AbstractIntegrationTest() {
         headers.set("Authorization", "Bearer $token")
         return headers
     }
+
 }
