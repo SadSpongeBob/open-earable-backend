@@ -22,7 +22,6 @@ object TestDataFactory {
 
     private val faker = Faker()
 
-    // ==================== User Entity ====================
 
     fun createUser(
         userId: String = IdGenerator.generateId("usr"),
@@ -40,7 +39,6 @@ object TestDataFactory {
         )
     }
 
-    // ==================== Project Entity ====================
 
     fun createProject(
         projectId: String = IdGenerator.generateId("prj"),
@@ -63,7 +61,6 @@ object TestDataFactory {
         )
     }
 
-    // ==================== Recording Entity ====================
 
     fun createRecording(
         recordingId: String = IdGenerator.generateId("rec"),
@@ -95,7 +92,6 @@ object TestDataFactory {
         )
     }
 
-    // ==================== Refresh Token Entity ====================
 
     @Suppress("unused")
     fun createRefreshToken(
@@ -110,26 +106,5 @@ object TestDataFactory {
         )
     }
 
-    // ==================== Bulk Creation Methods ====================
-
-    @Suppress("unused")
-    fun createUsers(count: Int): List<UserEntity> {
-        return (1..count).map { createUser() }
-    }
-
-    @Suppress("unused")
-    fun createProjects(count: Int, ownerId: String? = null): List<ProjectEntity> {
-        return (1..count).map { createProject(ownerId = ownerId ?: IdGenerator.generateId("usr")) }
-    }
-
-    @Suppress("unused")
-    fun createRecordings(count: Int, projectId: String? = null, userId: String? = null): List<RecordingEntity> {
-        return (1..count).map {
-            createRecording(
-                projectId = projectId,
-                userId = userId ?: IdGenerator.generateId("usr")
-            )
-        }
-    }
 }
 
