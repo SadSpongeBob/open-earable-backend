@@ -20,7 +20,7 @@ abstract class AbstractIntegrationTest {
     @Autowired private lateinit var applicationContext: ApplicationContext
 
     /**
-     * Clears current state by wiping every repository clean and clearing auth token cache.
+     * Clears current state by wiping every repository clean.
      *
      * @author SadSpongeBob
      */
@@ -37,9 +37,5 @@ abstract class AbstractIntegrationTest {
             }
         }
 
-        // Clear token cache to prevent stale tokens from previous tests affecting subsequent tests
-        if (this is RestTestClient) {
-            this.clearTokenCache()
-        }
     }
 }
