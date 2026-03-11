@@ -60,7 +60,7 @@ class ProjectIT : RestTestClient() {
     private fun registerUser(
         userId: String = IdGenerator.generateId("usr"),
         emailAddress: String = AuthFactory.generateEmail(),
-        password: String = "StrongPassword123!",
+        password: String = faker.random.randomString(length = 10) + "A1!",
     ) = userRepository.save(
         userFactory.createUserEntity(
             userId = userId,
@@ -133,20 +133,21 @@ class ProjectIT : RestTestClient() {
             val userId = IdGenerator.generateId("usr")
             registerUser(userId = userId)
 
-            val request = CreateProjectRequest(name = "Test Project")
+            val projectName = faker.funnyName.name()
+            val request = CreateProjectRequest(name = projectName)
 
             val response = post<String>("/project", request, userId = userId)
             response.statusCode shouldBe HttpStatus.CREATED
             val projectId = JSONObject(response.body).getJSONObject("data").let { data ->
                 data.getString("projectId") shouldNotBe null
-                data.getString("name") shouldBe "Test Project"
+                data.getString("name") shouldBe projectName
                 data.getString("ownerId") shouldBe userId
                 data.getString("projectId")
             }
 
             val savedProject = projectRepository.findById(projectId)
             savedProject.isPresent shouldBe true
-            savedProject.get().projectName shouldBe "Test Project"
+            savedProject.get().projectName shouldBe projectName
             savedProject.get().ownerId shouldBe userId
         }
 
@@ -217,7 +218,8 @@ class ProjectIT : RestTestClient() {
         @Order(5)
         @DisplayName("Get Project Not Found Error Test")
         fun `should return 404 when get project`() {
-            val response = get<String>("/project/invalidProjectId")
+            val nonExistentId = IdGenerator.generateId("prj")
+            val response = get<String>("/project/$nonExistentId")
             response.statusCode shouldBe HttpStatus.NOT_FOUND
         }
 
@@ -236,18 +238,19 @@ class ProjectIT : RestTestClient() {
                 )
             projectRepository.save(entity)
 
-            val request = UpdateProjectRequest(name = "Updated Project Name")
+            val updatedName = faker.funnyName.name()
+            val request = UpdateProjectRequest(name = updatedName)
 
             val response =
                 put<String>("/project/${entity.projectId}", request, userId = userId)
             response.statusCode shouldBe HttpStatus.OK
             JSONObject(response.body).getJSONObject("data").let { data ->
-                data.getString("name") shouldBe "Updated Project Name"
+                data.getString("name") shouldBe updatedName
             }
 
             val updatedProject = projectRepository.findById(entity.projectId)
             updatedProject.isPresent shouldBe true
-            updatedProject.get().projectName shouldBe "Updated Project Name"
+            updatedProject.get().projectName shouldBe updatedName
             updatedProject.get().ownerId shouldBe userId
         }
 
@@ -282,9 +285,10 @@ class ProjectIT : RestTestClient() {
         @Order(8)
         @DisplayName("Update Project Not Found Error Test")
         fun `should return 404 when update project`() {
-            val request = UpdateProjectRequest(name = "Updated Name")
+            val nonExistentId = IdGenerator.generateId("prj")
+            val request = UpdateProjectRequest(name = faker.funnyName.name())
 
-            val response = put<String>("/project/invalidProjectId", request)
+            val response = put<String>("/project/$nonExistentId", request)
             response.statusCode shouldBe HttpStatus.NOT_FOUND
         }
 
@@ -315,7 +319,8 @@ class ProjectIT : RestTestClient() {
         @Order(10)
         @DisplayName("Delete Project Not Found Error Test")
         fun `should return 404 when delete project`() {
-            val response = delete<String>("/project/invalidProjectId/delete")
+            val nonExistentId = IdGenerator.generateId("prj")
+            val response = delete<String>("/project/$nonExistentId/delete")
             response.statusCode shouldBe HttpStatus.NOT_FOUND
         }
 
@@ -359,6 +364,7 @@ class ProjectIT : RestTestClient() {
             val ownerId = IdGenerator.generateId("usr")
             registerUser(userId = ownerId)
 
+            val nonExistentId = IdGenerator.generateId("prj")
             val request =
                 AddProjectUserRequest(
                     emailAddress = AuthFactory.generateEmail(),
@@ -366,7 +372,7 @@ class ProjectIT : RestTestClient() {
                 )
 
             val response =
-                post<String>("/project/invalidProjectId/user", request, userId = ownerId)
+                post<String>("/project/$nonExistentId/user", request, userId = ownerId)
             response.statusCode shouldBe HttpStatus.NOT_FOUND
         }
 
@@ -394,7 +400,8 @@ class ProjectIT : RestTestClient() {
         @Order(14)
         @DisplayName("Get Project Users Not Found Error Test")
         fun `should return 404 when get users of invalid project`() {
-            val response = get<String>("/project/invalidProjectId/user")
+            val nonExistentId = IdGenerator.generateId("prj")
+            val response = get<String>("/project/$nonExistentId/user")
             response.statusCode shouldBe HttpStatus.NOT_FOUND
         }
 
@@ -436,7 +443,8 @@ class ProjectIT : RestTestClient() {
         @Order(17)
         @DisplayName("Duplicate Project Not Found Error Test")
         fun `should return 404 when duplicate invalid project`() {
-            val response = post<String>("/project/invalidProjectId/duplicate", null)
+            val nonExistentId = IdGenerator.generateId("prj")
+            val response = post<String>("/project/$nonExistentId/duplicate", null)
             response.statusCode shouldBe HttpStatus.NOT_FOUND
         }
 
