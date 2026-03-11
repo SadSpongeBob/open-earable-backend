@@ -137,11 +137,17 @@ class ProjectIT : RestTestClient() {
 
             val response = post<String>("/project", request, userId = userId)
             response.statusCode shouldBe HttpStatus.CREATED
-            JSONObject(response.body).getJSONObject("data").let { data ->
+            val projectId = JSONObject(response.body).getJSONObject("data").let { data ->
                 data.getString("projectId") shouldNotBe null
                 data.getString("name") shouldBe "Test Project"
                 data.getString("ownerId") shouldBe userId
+                data.getString("projectId")
             }
+
+            val savedProject = projectRepository.findById(projectId)
+            savedProject.isPresent shouldBe true
+            savedProject.get().projectName shouldBe "Test Project"
+            savedProject.get().ownerId shouldBe userId
         }
 
         @Test
@@ -238,6 +244,11 @@ class ProjectIT : RestTestClient() {
             JSONObject(response.body).getJSONObject("data").let { data ->
                 data.getString("name") shouldBe "Updated Project Name"
             }
+
+            val updatedProject = projectRepository.findById(entity.projectId)
+            updatedProject.isPresent shouldBe true
+            updatedProject.get().projectName shouldBe "Updated Project Name"
+            updatedProject.get().ownerId shouldBe userId
         }
 
         @Test
@@ -255,11 +266,16 @@ class ProjectIT : RestTestClient() {
                 )
             projectRepository.save(entity)
 
+            val originalName = entity.projectName
             val request = UpdateProjectRequest(name = "")
 
             val response =
                 put<String>("/project/${entity.projectId}", request, userId = userId)
             response.statusCode shouldBe HttpStatus.BAD_REQUEST
+
+            val unchangedProject = projectRepository.findById(entity.projectId)
+            unchangedProject.isPresent shouldBe true
+            unchangedProject.get().projectName shouldBe originalName
         }
 
         @Test
@@ -290,6 +306,9 @@ class ProjectIT : RestTestClient() {
             val response =
                 delete<String>("/project/${entity.projectId}/delete", userId = userId)
             response.statusCode shouldBe HttpStatus.NO_CONTENT
+
+            val deletedProject = projectRepository.findById(entity.projectId)
+            deletedProject.isPresent shouldBe false
         }
 
         @Test
@@ -406,6 +425,10 @@ class ProjectIT : RestTestClient() {
             val response =
                 delete<String>("/project/${entity.projectId}/user", userId = memberId)
             response.statusCode shouldBe HttpStatus.NO_CONTENT
+
+            val updatedProject = projectRepository.findById(entity.projectId)
+            updatedProject.isPresent shouldBe true
+            updatedProject.get().users.any { it.userId == memberId } shouldBe false
         }
 
 
