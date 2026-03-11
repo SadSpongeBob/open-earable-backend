@@ -107,4 +107,14 @@ abstract class RestTestClient : AbstractIntegrationTest() {
         headers.set("Authorization", "Bearer $token")
         return headers
     }
+
+    /**
+     * Clears the token cache to prevent stale tokens from being reused in subsequent tests.
+     * Should be called after each test to ensure test isolation.
+     *
+     * @author SadSpongeBob
+     */
+    internal fun clearTokenCache() {
+        tokenCache.clear()
+    }
 }
