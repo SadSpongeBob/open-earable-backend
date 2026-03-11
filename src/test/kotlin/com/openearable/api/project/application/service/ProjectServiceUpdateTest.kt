@@ -149,4 +149,81 @@ class ProjectServiceUpdateTest : BaseServiceTest() {
         result.isRight() shouldBe true
         result.getOrNull()?.name shouldBe newName
     }
+
+    @Test
+    @DisplayName("Should allow EDITOR to update project (has write access)")
+    fun testUpdateProjectAsEditor() {
+        // Arrange
+        val ownerId = IdGenerator.generateId("usr")
+        val editorId = IdGenerator.generateId("usr")
+        val projectId = IdGenerator.generateId("prj")
+
+        val project = ProjectEntity(
+            projectId = projectId,
+            projectName = "Original Name",
+            ownerId = ownerId,
+            recordingIds = emptyList(),
+            users = listOf(
+                ProjectEntity.ProjectUser(userId = ownerId, role = ProjectEntity.ProjectRole.OWNER),
+                ProjectEntity.ProjectUser(userId = editorId, role = ProjectEntity.ProjectRole.EDITOR),
+            )
+        )
+
+        val updatedProject = ProjectEntity(
+            projectId = projectId,
+            projectName = "Editor Updated Name",
+            ownerId = ownerId,
+            recordingIds = emptyList(),
+            users = listOf(
+                ProjectEntity.ProjectUser(userId = ownerId, role = ProjectEntity.ProjectRole.OWNER),
+                ProjectEntity.ProjectUser(userId = editorId, role = ProjectEntity.ProjectRole.EDITOR),
+            )
+        )
+
+        every { projectRepository.findById(projectId) } returns Optional.of(project)
+        every { projectRepository.save(any()) } returns updatedProject
+
+        val updateRequest = UpdateProjectRequest(name = "Editor Updated Name")
+
+        // Act
+        val result = projectService.updateProject(projectId, updateRequest, editorId)
+
+        // Assert
+        result.isRight() shouldBe true
+        result.getOrNull()?.name shouldBe "Editor Updated Name"
+        verify { projectRepository.findById(projectId) }
+        verify { projectRepository.save(any()) }
+    }
+
+    @Test
+    @DisplayName("Should return error when VIEWER tries to update project (no write access)")
+    fun testUpdateProjectAsViewerFails() {
+        // Arrange
+        val ownerId = IdGenerator.generateId("usr")
+        val viewerId = IdGenerator.generateId("usr")
+        val projectId = IdGenerator.generateId("prj")
+
+        val project = ProjectEntity(
+            projectId = projectId,
+            projectName = "Original Name",
+            ownerId = ownerId,
+            recordingIds = emptyList(),
+            users = listOf(
+                ProjectEntity.ProjectUser(userId = ownerId, role = ProjectEntity.ProjectRole.OWNER),
+                ProjectEntity.ProjectUser(userId = viewerId, role = ProjectEntity.ProjectRole.VIEWER),
+            )
+        )
+
+        every { projectRepository.findById(projectId) } returns Optional.of(project)
+
+        val updateRequest = UpdateProjectRequest(name = "Viewer Attempted Update")
+
+        // Act
+        val result = projectService.updateProject(projectId, updateRequest, viewerId)
+
+        // Assert
+        result.isLeft() shouldBe true
+        verify { projectRepository.findById(projectId) }
+        verify(exactly = 0) { projectRepository.save(any()) }
+    }
 }
