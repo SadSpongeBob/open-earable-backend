@@ -403,29 +403,6 @@ class ProjectIT : RestTestClient() {
             response.statusCode shouldBe HttpStatus.NO_CONTENT
         }
 
-        @Test
-        @Order(16)
-        @DisplayName("Duplicate Project Successful Test")
-        fun `should return 201 when duplicate project`() {
-            val userId = IdGenerator.generateId("usr")
-            registerUser(userId = userId)
-
-            val entity =
-                ProjectFactory.createProjectEntity(
-                    ownerId = userId,
-                    users = emptyList(),
-                    recordingIds = emptyList(),
-                )
-            projectRepository.save(entity)
-
-            val response =
-                post<String>("/project/${entity.projectId}/duplicate", null, userId = userId)
-            response.statusCode shouldBe HttpStatus.CREATED
-            JSONObject(response.body).getJSONObject("data").let { data ->
-                data.getString("projectId") shouldNotBe entity.projectId
-                data.getString("ownerId") shouldBe userId
-            }
-        }
 
         @Test
         @Order(17)

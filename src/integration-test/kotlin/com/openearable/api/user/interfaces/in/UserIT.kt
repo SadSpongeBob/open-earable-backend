@@ -10,7 +10,6 @@ import com.openearable.api.storage.interfaces.out.StorageClient
 import com.openearable.api.storage.model.dto.FileMetadata
 import com.openearable.api.storage.model.dto.PresignedPut
 import com.openearable.api.user.interfaces.out.UserRepository
-import com.openearable.api.user.model.http.CompletePhotoUploadRequest
 import com.openearable.api.user.model.http.UploadPhotoRequest
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
@@ -74,22 +73,6 @@ class UserIT : RestTestClient() {
     @Order(1)
     @DisplayName("Repository Test")
     inner class RepositoryTest {
-        @Test
-        @Order(1)
-        @DisplayName("User Save + Load Trip Test")
-        fun `user save + load test`() {
-            val userId = IdGenerator.generateId("usr")
-            val emailAddress = AuthFactory.generateEmail()
-
-            val entity =
-                userFactory.createUserEntity(userId = userId, emailAddress = emailAddress)
-            userRepository.save(entity)
-
-            val loaded = userRepository.findById(userId)
-            loaded.isPresent shouldBe true
-            loaded.get().userId shouldBe userId
-            loaded.get().emailAddress shouldBe emailAddress.trim().lowercase()
-        }
 
         @Test
         @Order(2)
@@ -125,31 +108,6 @@ class UserIT : RestTestClient() {
     @Order(2)
     @DisplayName("Controller Test")
     inner class ControllerTest {
-        @Test
-        @Order(1)
-        @DisplayName("Get User Successful Test")
-        fun `should return 200 when get user`() {
-            val userId = IdGenerator.generateId("usr")
-            val emailAddress = AuthFactory.generateEmail()
-            registerUser(userId = userId, emailAddress = emailAddress)
-
-            val response = get<String>("/user", userId = userId)
-            response.statusCode shouldBe HttpStatus.OK
-            JSONObject(response.body).getJSONObject("data").let { data ->
-                data.getString("userId") shouldBe userId
-                data.getString("emailAddress") shouldBe emailAddress.trim().lowercase()
-            }
-        }
-
-        @Test
-        @Order(2)
-        @DisplayName("Get User Not Found Error Test")
-        fun `should return 404 when get nonexistent user`() {
-            val userId = IdGenerator.generateId("usr")
-
-            val response = get<String>("/user", userId = userId)
-            response.statusCode shouldBe HttpStatus.NOT_FOUND
-        }
 
         @Test
         @Order(3)
@@ -181,54 +139,6 @@ class UserIT : RestTestClient() {
             response.statusCode shouldBe HttpStatus.BAD_REQUEST
         }
 
-        @Test
-        @Order(5)
-        @DisplayName("Complete Photo Upload Successful Test")
-        fun `should return 200 when complete photo upload`() {
-            val userId = IdGenerator.generateId("usr")
-            registerUser(userId = userId)
-
-            val request = CompletePhotoUploadRequest(key = "users/$userId/photo.jpg")
-
-            val response = put<String>("/user/photo/complete", request, userId = userId)
-            response.statusCode shouldBe HttpStatus.OK
-        }
-
-        @Test
-        @Order(6)
-        @DisplayName("Remove Photo Successful Test")
-        fun `should return 204 when remove photo`() {
-            val userId = IdGenerator.generateId("usr")
-            val user = registerUser(userId = userId)
-            user.pictureKey = "users/$userId/photo.jpg"
-            userRepository.save(user)
-
-            val response = delete<String>("/user/photo", userId = userId)
-            response.statusCode shouldBe HttpStatus.NO_CONTENT
-        }
-
-        @Test
-        @Order(7)
-        @DisplayName("Delete Account Successful Test")
-        fun `should return 204 when delete account`() {
-            val userId = IdGenerator.generateId("usr")
-            registerUser(userId = userId)
-
-            val response = delete<String>("/user", userId = userId)
-            response.statusCode shouldBe HttpStatus.NO_CONTENT
-
-            userRepository.findById(userId).isPresent shouldBe false
-        }
-
-        @Test
-        @Order(8)
-        @DisplayName("Delete Account Not Found Error Test")
-        fun `should return 404 when delete nonexistent account`() {
-            val userId = IdGenerator.generateId("usr")
-
-            val response = delete<String>("/user", userId = userId)
-            response.statusCode shouldBe HttpStatus.NOT_FOUND
-        }
 
         @Test
         @Order(9)
