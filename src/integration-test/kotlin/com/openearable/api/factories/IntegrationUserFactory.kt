@@ -14,9 +14,10 @@ class IntegrationUserFactory(private val encoder: PasswordEncoder) {
         pictureKey: String? = null,
     ) =
         UserEntity(
+            userId = userId,
             name = faker.name.firstName().trim(),
             emailAddress = emailAddress.trim().lowercase(),
             password = encoder.encode(password.trim()),
-            pictureKey = null,
+            pictureKey = pictureKey,
         )
 }
