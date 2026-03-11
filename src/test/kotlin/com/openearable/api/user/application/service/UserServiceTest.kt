@@ -48,7 +48,6 @@ class UserServiceTest : BaseServiceTest() {
         recordingService = recordingService,
     )
 
-    // ==================== uploadNewPhoto Tests ====================
 
     @Nested
     @DisplayName("uploadNewPhoto")
@@ -148,7 +147,6 @@ class UserServiceTest : BaseServiceTest() {
         }
     }
 
-    // ==================== completePhotoUpload Tests ====================
 
     @Nested
     @DisplayName("completePhotoUpload")
@@ -333,7 +331,6 @@ class UserServiceTest : BaseServiceTest() {
         }
     }
 
-    // ==================== removePhoto Tests ====================
 
     @Nested
     @DisplayName("removePhoto")
@@ -437,7 +434,6 @@ class UserServiceTest : BaseServiceTest() {
         }
     }
 
-    // ==================== getUser Tests ====================
 
     @Nested
     @DisplayName("getUser")
@@ -554,7 +550,6 @@ class UserServiceTest : BaseServiceTest() {
         }
     }
 
-    // ==================== deleteAccount Tests ====================
 
     @Nested
     @DisplayName("deleteAccount")

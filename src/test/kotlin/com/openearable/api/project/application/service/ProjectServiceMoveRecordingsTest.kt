@@ -37,7 +37,6 @@ class ProjectServiceMoveRecordingsTest : BaseServiceTest() {
         userRepository = userRepository,
     )
 
-    // ==================== Helper Methods ====================
 
     private fun setupProjectFound(project: ProjectEntity) {
         every { projectRepository.findById(project.projectId) } returns Optional.of(project)
@@ -75,7 +74,6 @@ class ProjectServiceMoveRecordingsTest : BaseServiceTest() {
         }
     }
 
-    // ==================== Move to Different Project Tests ====================
 
     @Nested
     @DisplayName("MoveRecordingsToDifferentProject")
@@ -126,7 +124,6 @@ class ProjectServiceMoveRecordingsTest : BaseServiceTest() {
             dtos.size shouldBe 2
             dtos.all { it.projectId == targetProject.projectId } shouldBe true
 
-            // Verify source project was saved with recordings removed
             verify(exactly = 1) { projectRepository.save(match { entity ->
                 entity.projectId == sourceProject.projectId &&
                     !entity.recordingIds.contains("rec-1") &&
@@ -145,9 +142,7 @@ class ProjectServiceMoveRecordingsTest : BaseServiceTest() {
         @Test
         @DisplayName("2 - Implementation does NOT filter by UploadStatus for move (unlike duplicate)")
         fun testMoveDoesNotFilterByUploadStatus() {
-            // NOTE: The moveRecordings implementation does NOT filter by UploadStatus.
-            // All recordings returned by findAllById are moved regardless of their status.
-            // This is different from duplicateProjectRecordings which filters COMPLETED only.
+
             val userId = IdGenerator.generateId("usr")
             val sourceProject = TestDataFactory.createProject(
                 ownerId = userId,
@@ -193,7 +188,6 @@ class ProjectServiceMoveRecordingsTest : BaseServiceTest() {
         @Test
         @DisplayName("3 - Should return NotAllowedError when user lacks write access to source project")
         fun testNoWriteAccessToSourceProject() {
-            // Arrange - user is a VIEWER on the source project (hasWriteAccess returns false for VIEWER)
             val ownerId = IdGenerator.generateId("usr")
             val viewerId = IdGenerator.generateId("usr")
             val sourceProject = TestDataFactory.createProject(
@@ -315,10 +309,7 @@ class ProjectServiceMoveRecordingsTest : BaseServiceTest() {
         @Test
         @DisplayName("5 - Recording not in source project's recordingIds is still moved (implementation only checks write access, not membership)")
         fun testRecordingNotInSourceProjectRecordingIds() {
-            // NOTE: The implementation does NOT verify that the recording IDs are in the
-            // source project's recordingIds list. It only checks that the recording's projectId
-            // matches a project and that the user has write access. The minus operation on
-            // recordingIds just removes what it can — if the ID isn't there, nothing happens.
+
             val userId = IdGenerator.generateId("usr")
             val sourceProject = TestDataFactory.createProject(
                 ownerId = userId,
@@ -349,7 +340,6 @@ class ProjectServiceMoveRecordingsTest : BaseServiceTest() {
             // Act
             val result = projectService.moveRecordings(request, userId)
 
-            // Assert - still succeeds; the implementation doesn't validate membership in recordingIds
             result.isRight() shouldBe true
             verify(exactly = 1) { projectRepository.save(match { it.projectId == sourceProject.projectId }) }
             verify(exactly = 1) { projectRepository.save(match { it.projectId == targetProject.projectId }) }
@@ -447,7 +437,6 @@ class ProjectServiceMoveRecordingsTest : BaseServiceTest() {
         }
     }
 
-    // ==================== Move to Unassigned Tests ====================
 
     @Nested
     @DisplayName("MoveRecordingsToUnassigned")
@@ -574,8 +563,7 @@ class ProjectServiceMoveRecordingsTest : BaseServiceTest() {
         @Test
         @DisplayName("8b - Should move already-unassigned recordings to unassigned (no-op on project side)")
         fun testMoveUnassignedRecordingsToUnassigned() {
-            // NOTE: If recordings have projectId == null, projectOwnedRecordings is empty,
-            // so no source project is looked up. The recordings just get saveAll'd with null projectId.
+
             val userId = IdGenerator.generateId("usr")
             val recording = TestDataFactory.createRecording(
                 recordingId = "rec-1",
@@ -603,7 +591,6 @@ class ProjectServiceMoveRecordingsTest : BaseServiceTest() {
         }
     }
 
-    // ==================== Error Cases ====================
 
     @Nested
     @DisplayName("ErrorCases")
@@ -612,10 +599,7 @@ class ProjectServiceMoveRecordingsTest : BaseServiceTest() {
         @Test
         @DisplayName("11 - Should return empty list when no recordings are found by IDs")
         fun testRecordingsNotFound() {
-            // NOTE: The implementation calls recordingRepository.findAllById which returns
-            // an empty iterable if none are found (it does NOT throw). With no recordings,
-            // projectOwnedRecordings is empty, and with null target, saveAll is called with
-            // an empty list. The result is an empty RecordingDto list (success, not error).
+
             val userId = IdGenerator.generateId("usr")
 
             setupRecordingsFound(emptyList())
@@ -674,12 +658,7 @@ class ProjectServiceMoveRecordingsTest : BaseServiceTest() {
         @Test
         @DisplayName("13 - Implementation does NOT explicitly prevent moving to the same project (source == target)")
         fun testMoveToSameProject() {
-            // NOTE: The implementation does not check if targetProjectId == sourceProjectId.
-            // It will remove from source recordingIds and then add to target recordingIds.
-            // Since source and target are the same entity object (looked up twice but the first
-            // save mutates it), the behavior depends on the repository implementation.
-            // In practice, findById is called twice, but the first call's result is saved
-            // before the second call. With mocks, the second findById returns the original state.
+
             val userId = IdGenerator.generateId("usr")
             val projectId = IdGenerator.generateId("prj")
             val project = TestDataFactory.createProject(
@@ -709,16 +688,14 @@ class ProjectServiceMoveRecordingsTest : BaseServiceTest() {
 
             // Assert - no explicit validation prevents this
             result.isRight() shouldBe true
-            // The project save is called twice: once for source removal, once for target addition
+
             verify(exactly = 2) { projectRepository.save(any()) }
         }
 
         @Test
         @DisplayName("11b - Source project referenced by recording does not exist -> InternalError (IllegalStateException caught)")
         fun testSourceProjectReferencedByRecordingNotFound() {
-            // NOTE: If a recording has a projectId that doesn't correspond to an existing project,
-            // the orElseThrow throws IllegalStateException, which is caught by Either.catch
-            // and mapped to ResourceError.InternalError.
+
             val userId = IdGenerator.generateId("usr")
             val phantomProjectId = IdGenerator.generateId("prj")
             val recording = TestDataFactory.createRecording(
@@ -746,9 +723,7 @@ class ProjectServiceMoveRecordingsTest : BaseServiceTest() {
         @Test
         @DisplayName("12b - Mix of project-owned and unassigned recordings from single source works fine")
         fun testMixOfProjectOwnedAndUnassignedRecordings() {
-            // NOTE: The implementation separates projectOwnedRecordings (projectId != null)
-            // from unassigned ones. Only project-owned recordings trigger source project lookup.
-            // All recordings are moved to the target.
+
             val userId = IdGenerator.generateId("usr")
             val sourceProject = TestDataFactory.createProject(
                 ownerId = userId,
@@ -789,9 +764,9 @@ class ProjectServiceMoveRecordingsTest : BaseServiceTest() {
             val dtos = result.getOrNull()!!
             dtos.size shouldBe 2
             dtos.all { it.projectId == targetProject.projectId } shouldBe true
-            // Source project saved (recording removed)
+
             verify(exactly = 1) { projectRepository.save(match { it.projectId == sourceProject.projectId }) }
-            // Target project saved (both recordings added)
+
             verify(exactly = 1) { projectRepository.save(match { entity ->
                 entity.projectId == targetProject.projectId &&
                     entity.recordingIds.contains("rec-1") &&
@@ -833,7 +808,7 @@ class ProjectServiceMoveRecordingsTest : BaseServiceTest() {
             val dtos = result.getOrNull()!!
             dtos.size shouldBe 1
             dtos.first().projectId shouldBe targetProject.projectId
-            // Only target project is saved (no source)
+
             verify(exactly = 1) { projectRepository.save(match { it.projectId == targetProject.projectId }) }
             verify(exactly = 1) { recordingRepository.saveAll(any<Iterable<RecordingEntity>>()) }
         }
@@ -841,8 +816,7 @@ class ProjectServiceMoveRecordingsTest : BaseServiceTest() {
         @Test
         @DisplayName("4b - User lacks write access to target project when moving unassigned recordings")
         fun testNoWriteAccessToTargetForUnassignedRecordings() {
-            // Arrange - recording has no projectId, so no source project check.
-            // But user is VIEWER on target project.
+
             val ownerId = IdGenerator.generateId("usr")
             val viewerId = IdGenerator.generateId("usr")
             val targetProject = TestDataFactory.createProject(

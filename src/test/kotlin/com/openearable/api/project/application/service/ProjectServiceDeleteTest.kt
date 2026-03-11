@@ -36,7 +36,6 @@ class ProjectServiceDeleteTest : BaseServiceTest() {
         userRepository = userRepository,
     )
 
-    // ==================== Helper Methods ====================
 
     private fun createVideoFile(
         filename: String = "video.mp4",
@@ -89,7 +88,6 @@ class ProjectServiceDeleteTest : BaseServiceTest() {
         uploadStatus = RecordingEntity.UploadStatus.COMPLETED,
     )
 
-    // ==================== Successful Deletion ====================
 
     @Nested
     @DisplayName("Successful Deletion")
@@ -333,9 +331,7 @@ class ProjectServiceDeleteTest : BaseServiceTest() {
 
             // Assert
             result.isRight() shouldBe true
-            // rec1: video + thumbnail + 1 sensor = 3
-            // rec2: video + thumbnail + 2 sensors = 4
-            // total = 7
+
             verify(exactly = 7) { storageClient.deleteFile(any()) }
             verify { storageClient.deleteFile(videoKey1) }
             verify { storageClient.deleteFile(thumbnailKey1) }
@@ -443,7 +439,7 @@ class ProjectServiceDeleteTest : BaseServiceTest() {
         }
     }
 
-    // ==================== Permission Checks ====================
+
 
     @Nested
     @DisplayName("Permission Checks")
@@ -632,7 +628,6 @@ class ProjectServiceDeleteTest : BaseServiceTest() {
         }
     }
 
-    // ==================== Exception Handling ====================
 
     @Nested
     @DisplayName("Exception Handling")
@@ -772,7 +767,6 @@ class ProjectServiceDeleteTest : BaseServiceTest() {
         }
     }
 
-    // ==================== Cascading Delete Behavior ====================
 
     @Nested
     @DisplayName("Cascading Delete Behavior")
@@ -900,7 +894,6 @@ class ProjectServiceDeleteTest : BaseServiceTest() {
 
             // Assert
             result.isRight() shouldBe true
-            // 1 video + 1 thumbnail + 1 sensor = 3
             verify(exactly = 3) { storageClient.deleteFile(any()) }
             verify { storageClient.deleteFile(videoKey) }
             verify { storageClient.deleteFile(thumbnailKey) }

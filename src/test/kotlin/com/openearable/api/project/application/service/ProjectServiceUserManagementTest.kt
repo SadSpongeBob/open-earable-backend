@@ -38,7 +38,6 @@ class ProjectServiceUserManagementTest : BaseServiceTest() {
         userRepository = userRepository,
     )
 
-    // ==================== Helper Methods ====================
 
     private fun setupProjectFound(project: ProjectEntity) {
         every { projectRepository.findById(project.projectId) } returns Optional.of(project)
@@ -74,7 +73,6 @@ class ProjectServiceUserManagementTest : BaseServiceTest() {
         }
     }
 
-    // ==================== AddUser Tests ====================
 
     @Nested
     @DisplayName("AddUser")
@@ -95,7 +93,6 @@ class ProjectServiceUserManagementTest : BaseServiceTest() {
             setupProjectFound(project)
             setupUserFoundByEmail("newuser@example.com", userToAdd)
             setupSaveReturnsInput()
-            // Stub user resolution for mapProjectUsersToProjectUserDtos (owner + new user)
             setupUserResolution(
                 TestDataFactory.createUser(userId = ownerId, emailAddress = "owner@example.com"),
                 userToAdd,
@@ -125,7 +122,6 @@ class ProjectServiceUserManagementTest : BaseServiceTest() {
             )
 
             setupProjectFound(project)
-            // The code lowercases and trims the email before lookup
             setupUserNotFoundByEmail("nonexistent@example.com")
 
             // Act
@@ -260,8 +256,7 @@ class ProjectServiceUserManagementTest : BaseServiceTest() {
         @Test
         @DisplayName("6 - Should perform case-insensitive email lookup (lowercased before query)")
         fun testAddUserCaseInsensitiveEmail() {
-            // The implementation calls: request.emailAddress.lowercase().trim()
-            // So "USER@EXAMPLE.COM" becomes "user@example.com" for the repository lookup.
+
             val ownerId = IdGenerator.generateId("usr")
             val project = TestDataFactory.createProject(ownerId = ownerId)
             val user = TestDataFactory.createUser(emailAddress = "user@example.com")
@@ -290,8 +285,7 @@ class ProjectServiceUserManagementTest : BaseServiceTest() {
         @Test
         @DisplayName("7 - Should trim whitespace from email before lookup")
         fun testAddUserTrimsWhitespace() {
-            // The implementation calls: request.emailAddress.lowercase().trim()
-            // So "  user@example.com  " becomes "user@example.com"
+
             val ownerId = IdGenerator.generateId("usr")
             val project = TestDataFactory.createProject(ownerId = ownerId)
             val user = TestDataFactory.createUser(emailAddress = "user@example.com")
@@ -342,7 +336,7 @@ class ProjectServiceUserManagementTest : BaseServiceTest() {
         }
     }
 
-    // ==================== UpdateUserRole Tests ====================
+
 
     @Nested
     @DisplayName("UpdateUserRole")
@@ -497,8 +491,7 @@ class ProjectServiceUserManagementTest : BaseServiceTest() {
         @Test
         @DisplayName("13 - Should return BadRequestError when trying to update the OWNER user's role to OWNER")
         fun testUpdateOwnerRoleFails() {
-            // The implementation checks request.role == OWNER before looking up the user.
-            // So even if the target is the owner user, the OWNER role check triggers first.
+
             val ownerId = IdGenerator.generateId("usr")
             val project = TestDataFactory.createProject(ownerId = ownerId)
             val request = UpdateProjectUserRequest(
@@ -556,7 +549,7 @@ class ProjectServiceUserManagementTest : BaseServiceTest() {
         }
     }
 
-    // ==================== RemoveUser Tests ====================
+
 
     @Nested
     @DisplayName("RemoveUser")
@@ -662,10 +655,7 @@ class ProjectServiceUserManagementTest : BaseServiceTest() {
         @Test
         @DisplayName("19 - No explicit business rule prevents removing the owner entry from the users list")
         fun testRemoveOwnerNotExplicitlyPrevented() {
-            // NOTE: The removeUser implementation does NOT explicitly check whether the objectId
-            // belongs to the owner. It only checks that the *requesting* user is the owner.
-            // So the owner can technically remove themselves from the users list.
-            // This is likely a bug or missing business rule, but the test reflects actual behavior.
+
             val ownerId = IdGenerator.generateId("usr")
             val project = TestDataFactory.createProject(
                 ownerId = ownerId,
@@ -688,7 +678,6 @@ class ProjectServiceUserManagementTest : BaseServiceTest() {
         }
     }
 
-    // ==================== LeaveProject Tests ====================
 
     @Nested
     @DisplayName("LeaveProject")
@@ -725,7 +714,7 @@ class ProjectServiceUserManagementTest : BaseServiceTest() {
         @Test
         @DisplayName("21 - Should return BadRequestError when owner tries to leave")
         fun testOwnerCannotLeaveProject() {
-            // The implementation checks project.ownerId == userId and returns BadRequestError
+
             val ownerId = IdGenerator.generateId("usr")
             val project = TestDataFactory.createProject(ownerId = ownerId)
 
@@ -785,8 +774,7 @@ class ProjectServiceUserManagementTest : BaseServiceTest() {
         @Test
         @DisplayName("24 - Should return NotFoundError when user tries to leave but is not a member")
         fun testLeaveProjectNotAMember() {
-            // This is the same scenario as #22 — the implementation finds the user in the
-            // project.users list; if not found, it returns NotFoundError for the userId.
+
             val ownerId = IdGenerator.generateId("usr")
             val strangerId = IdGenerator.generateId("usr")
             val project = TestDataFactory.createProject(

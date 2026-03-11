@@ -37,7 +37,6 @@ class ProjectServiceDuplicateTest : BaseServiceTest() {
         userRepository = userRepository,
     )
 
-    // ==================== Helper Methods ====================
 
     private fun createVideoFile(
         filename: String = "video.mp4",
@@ -120,7 +119,6 @@ class ProjectServiceDuplicateTest : BaseServiceTest() {
         uploadStatus = RecordingEntity.UploadStatus.FAILED,
     )
 
-    // ==================== Success Path ====================
 
     @Nested
     @DisplayName("Successful Duplication")
@@ -309,7 +307,6 @@ class ProjectServiceDuplicateTest : BaseServiceTest() {
         }
     }
 
-    // ==================== Permission Checks ====================
 
     @Nested
     @DisplayName("Permission Checks")
@@ -365,7 +362,6 @@ class ProjectServiceDuplicateTest : BaseServiceTest() {
         }
     }
 
-    // ==================== Not Found ====================
 
     @Nested
     @DisplayName("Not Found Errors")
@@ -391,7 +387,6 @@ class ProjectServiceDuplicateTest : BaseServiceTest() {
         }
     }
 
-    // ==================== Exception Handling ====================
 
     @Nested
     @DisplayName("Exception Handling")
@@ -497,7 +492,6 @@ class ProjectServiceDuplicateTest : BaseServiceTest() {
         }
     }
 
-    // ==================== Recording Duplication Logic ====================
 
     @Nested
     @DisplayName("Recording Duplication")
@@ -544,7 +538,6 @@ class ProjectServiceDuplicateTest : BaseServiceTest() {
             result.isRight() shouldBe true
             val meta = result.getOrNull()
             meta shouldNotBe null
-            // Only the completed recording should be duplicated
             meta?.recordingAmount shouldBe 1
         }
 
@@ -776,7 +769,6 @@ class ProjectServiceDuplicateTest : BaseServiceTest() {
 
             // Assert
             result.isRight() shouldBe true
-            // Only one copyFile for video, no thumbnail copy
             verify(exactly = 1) { storageClient.copyFile(any(), any()) }
         }
 

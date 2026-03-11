@@ -35,7 +35,6 @@ class ProjectServiceCreateTest : BaseServiceTest() {
         userRepository = userRepository,
     )
 
-    // ==================== Helper Methods ====================
 
     private fun setupNoDuplicateProjects(userId: String) {
         every { projectRepository.findAllByUserId(userId) } returns emptyList()
@@ -56,7 +55,6 @@ class ProjectServiceCreateTest : BaseServiceTest() {
         }
     }
 
-    // ==================== Successful Creation ====================
 
     @Nested
     @DisplayName("Successful Creation")
@@ -263,7 +261,6 @@ class ProjectServiceCreateTest : BaseServiceTest() {
         }
     }
 
-    // ==================== Duplicate Name Validation ====================
 
     @Nested
     @DisplayName("Duplicate Name Validation")
@@ -357,7 +354,6 @@ class ProjectServiceCreateTest : BaseServiceTest() {
             every { projectRepository.findAllByUserId(userId) } returns listOf(existingProject)
             setupSaveReturnsInput()
 
-            // "My Project 2" differs from "My Project" — should succeed
             val request = CreateProjectRequest(name = "My Project 2")
 
             // Act
@@ -422,7 +418,6 @@ class ProjectServiceCreateTest : BaseServiceTest() {
             every { projectRepository.findAllByUserId(userId) } returns listOf(existingProject)
             setupSaveReturnsInput()
 
-            // "my project" differs in case from "My Project" — == is case-sensitive
             val request = CreateProjectRequest(name = "my project")
 
             // Act
@@ -512,7 +507,6 @@ class ProjectServiceCreateTest : BaseServiceTest() {
         }
     }
 
-    // ==================== Repository Interactions ====================
 
     @Nested
     @DisplayName("Repository Interactions")
@@ -633,7 +627,6 @@ class ProjectServiceCreateTest : BaseServiceTest() {
         }
     }
 
-    // ==================== Ownership & Role Assignment ====================
 
     @Nested
     @DisplayName("Ownership and Role Assignment")
@@ -701,7 +694,6 @@ class ProjectServiceCreateTest : BaseServiceTest() {
         }
     }
 
-    // ==================== Edge Cases ====================
 
     @Nested
     @DisplayName("Edge Cases")

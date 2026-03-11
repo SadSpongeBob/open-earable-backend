@@ -137,7 +137,6 @@ class ProjectServiceGetTest : BaseServiceTest() {
         verify { projectRepository.findById(nonExistentProjectId) }
     }
 
-    // ==================== Detailed getProjectUsers Tests ====================
 
     @Nested
     @DisplayName("getProjectUsers - Detailed Tests")
@@ -252,7 +251,6 @@ class ProjectServiceGetTest : BaseServiceTest() {
         }
     }
 
-    // ==================== Detailed getProject Tests ====================
 
     @Nested
     @DisplayName("getProject - Detailed Tests")
@@ -336,7 +334,6 @@ class ProjectServiceGetTest : BaseServiceTest() {
         }
     }
 
-    // ==================== Exception Handling Tests ====================
 
     @Nested
     @DisplayName("Exception Handling")
