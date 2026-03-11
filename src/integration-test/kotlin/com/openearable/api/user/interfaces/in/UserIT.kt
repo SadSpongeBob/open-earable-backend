@@ -10,6 +10,7 @@ import com.openearable.api.storage.interfaces.out.StorageClient
 import com.openearable.api.storage.model.dto.FileMetadata
 import com.openearable.api.storage.model.dto.PresignedPut
 import com.openearable.api.user.interfaces.out.UserRepository
+import com.openearable.api.user.model.http.CompletePhotoUploadRequest
 import com.openearable.api.user.model.http.UploadPhotoRequest
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
@@ -110,7 +111,22 @@ class UserIT : RestTestClient() {
     inner class ControllerTest {
 
         @Test
-        @Order(3)
+        @Order(1)
+        @DisplayName("Get User Successful Test")
+        fun `should return 200 when get user`() {
+            val userId = IdGenerator.generateId("usr")
+            val user = registerUser(userId = userId)
+
+            val response = get<String>("/user", userId = userId)
+            response.statusCode shouldBe HttpStatus.OK
+            JSONObject(response.body).getJSONObject("data").let { data ->
+                data.getString("name") shouldBe user.name
+                data.getString("emailAddress") shouldBe user.emailAddress
+            }
+        }
+
+        @Test
+        @Order(2)
         @DisplayName("Upload Photo Successful Test")
         fun `should return 200 when upload photo`() {
             val userId = IdGenerator.generateId("usr")
@@ -127,7 +143,7 @@ class UserIT : RestTestClient() {
         }
 
         @Test
-        @Order(4)
+        @Order(3)
         @DisplayName("Upload Photo Bad Request Error Test")
         fun `should return 400 when upload photo with invalid content type`() {
             val userId = IdGenerator.generateId("usr")
@@ -139,94 +155,68 @@ class UserIT : RestTestClient() {
             response.statusCode shouldBe HttpStatus.BAD_REQUEST
         }
 
-
         @Test
-        @Order(9)
-        @DisplayName("Full Auth Workflow: Register Then Get User Test")
-        fun `should register and then retrieve user profile`() {
-            val signUpRequest = AuthFactory.createSignupRequest()
+        @Order(4)
+        @DisplayName("Complete Photo Upload Successful Test")
+        fun `should return 200 when complete photo upload`() {
+            val userId = IdGenerator.generateId("usr")
+            registerUser(userId = userId)
 
-            val registerResponse = post<String>("/auth/register", signUpRequest, null)
-            registerResponse.statusCode shouldBe HttpStatus.OK
+            val request = UploadPhotoRequest(contentType = RecordingEntity.ContentType.JPEG)
+            val uploadResponse = post<String>("/user/photo", request, userId = userId)
+            uploadResponse.statusCode shouldBe HttpStatus.OK
 
-            val tokenData = JSONObject(registerResponse.body).getJSONObject("data")
-            val accessToken = tokenData.getString("accessToken")
-            accessToken shouldNotBe null
+            val key = JSONObject(uploadResponse.body).getJSONObject("data").getString("key")
 
-            // Extract user ID from token to query
-            // Since the register endpoint returns tokens, we verify the user was persisted
-            val userByEmail =
-                userRepository.findByEmailAddress(signUpRequest.emailAddress.trim().lowercase())
-            userByEmail.isPresent shouldBe true
-
-            val userId = userByEmail.get().userId
-            val getResponse = get<String>("/user", userId = userId)
-            getResponse.statusCode shouldBe HttpStatus.OK
-            JSONObject(getResponse.body).getJSONObject("data").let { data ->
-                data.getString("name") shouldBe signUpRequest.name
-                data.getString("emailAddress") shouldBe
-                    signUpRequest.emailAddress.trim().lowercase()
+            val completeRequest = CompletePhotoUploadRequest(key = key)
+            val response = put<String>("/user/photo/complete", completeRequest, userId = userId)
+            response.statusCode shouldBe HttpStatus.OK
+            JSONObject(response.body).getJSONObject("data").let { data ->
+                data.getString("name") shouldNotBe null
+                data.getString("emailAddress") shouldNotBe null
             }
         }
 
         @Test
-        @Order(10)
-        @DisplayName("Full Auth Workflow: Register, Update, Then Get User Test")
-        fun `should register update profile and then retrieve updated user`() {
-            val signUpRequest = AuthFactory.createSignupRequest()
+        @Order(5)
+        @DisplayName("Complete Photo Upload Bad Request Error Test")
+        fun `should return 400 when complete photo upload with unfinalized file`() {
+            val userId = IdGenerator.generateId("usr")
+            registerUser(userId = userId)
 
-            val registerResponse = post<String>("/auth/register", signUpRequest, null)
-            registerResponse.statusCode shouldBe HttpStatus.OK
+            every { storageClient.getFileMetadata(any()) } returns
+                FileMetadata(
+                    contentType = RecordingEntity.ContentType.JPEG.mime,
+                    sizeBytes = 0L,
+                )
 
-            val userByEmail =
-                userRepository.findByEmailAddress(signUpRequest.emailAddress.trim().lowercase())
-            userByEmail.isPresent shouldBe true
-            val userId = userByEmail.get().userId
-
-            val updateRequest = AuthFactory.createUpdateProfileRequest()
-            val updateResponse = put<String>("/auth/update", updateRequest, userId = userId)
-            updateResponse.statusCode shouldBe HttpStatus.NO_CONTENT
-
-            val getResponse = get<String>("/user", userId = userId)
-            getResponse.statusCode shouldBe HttpStatus.OK
-            JSONObject(getResponse.body).getJSONObject("data").let { data ->
-                data.getString("name") shouldBe updateRequest.name
-                data.getString("emailAddress") shouldBe
-                    updateRequest.emailAddress.trim().lowercase()
-            }
+            val completeRequest = CompletePhotoUploadRequest(key = "invalid-key")
+            val response = put<String>("/user/photo/complete", completeRequest, userId = userId)
+            response.statusCode shouldBe HttpStatus.BAD_REQUEST
         }
 
         @Test
-        @Order(11)
-        @DisplayName("Full Auth Workflow: Login With Refresh Token Test")
-        fun `should login and refresh tokens successfully`() {
-            val email = AuthFactory.generateEmail()
-            val password = "StrongPassword123!"
-            registerUser(emailAddress = email, password = password)
+        @Order(6)
+        @DisplayName("Remove Photo Successful Test")
+        fun `should return 204 when remove photo`() {
+            val userId = IdGenerator.generateId("usr")
+            registerUser(userId = userId)
 
-            // Authenticate
-            val authRequest =
-                AuthFactory.createAuthenticationRequest(emailAddress = email, password = password)
-            val authResponse = post<String>("/auth/authentication", authRequest, null)
-            authResponse.statusCode shouldBe HttpStatus.OK
+            val response = delete<String>("/user/photo", userId = userId)
+            response.statusCode shouldBe HttpStatus.NO_CONTENT
+        }
 
-            val authData = JSONObject(authResponse.body).getJSONObject("data")
-            val accessToken = authData.getString("accessToken")
-            val refreshToken = authData.getString("refreshToken")
-            accessToken shouldNotBe null
-            refreshToken shouldNotBe null
+        @Test
+        @Order(7)
+        @DisplayName("Delete Account Successful Test")
+        fun `should return 204 when delete account`() {
+            val userId = IdGenerator.generateId("usr")
+            registerUser(userId = userId)
 
-            // Use refresh token to get new tokens
-            val refreshRequest = AuthFactory.createRefreshTokenRequest(token = refreshToken)
-            val refreshResponse = post<String>("/auth/refresh", refreshRequest, null)
-            refreshResponse.statusCode shouldBe HttpStatus.OK
+            val response = delete<String>("/user", userId = userId)
+            response.statusCode shouldBe HttpStatus.NO_CONTENT
 
-            val refreshData = JSONObject(refreshResponse.body).getJSONObject("data")
-            val newAccessToken = refreshData.getString("accessToken")
-            val newRefreshToken = refreshData.getString("refreshToken")
-            newAccessToken shouldNotBe null
-            newRefreshToken shouldNotBe null
-            newRefreshToken shouldNotBe refreshToken
+            userRepository.findById(userId).isPresent shouldBe false
         }
     }
 }

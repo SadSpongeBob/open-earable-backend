@@ -326,6 +326,11 @@ class ProjectIT : RestTestClient() {
             val response =
                 post<String>("/project/${entity.projectId}/user", request, userId = ownerId)
             response.statusCode shouldBe HttpStatus.CREATED
+
+            val updatedProject = projectRepository.findById(entity.projectId)
+            updatedProject.isPresent shouldBe true
+            updatedProject.get().users.any { it.userId == newUser.userId } shouldBe true
+            updatedProject.get().users.first { it.userId == newUser.userId }.role shouldBe ProjectEntity.ProjectRole.VIEWER
         }
 
         @Test
@@ -439,6 +444,14 @@ class ProjectIT : RestTestClient() {
 
             val response = put<String>("/project/recording", request, userId = userId)
             response.statusCode shouldBe HttpStatus.OK
+
+            val movedRecording = recordingRepository.findById(recording.recordingId)
+            movedRecording.isPresent shouldBe true
+            movedRecording.get().projectId shouldBe targetProject.projectId
+
+            val updatedProject = projectRepository.findById(targetProject.projectId)
+            updatedProject.isPresent shouldBe true
+            updatedProject.get().recordingIds shouldBe listOf(recording.recordingId)
         }
     }
 }
