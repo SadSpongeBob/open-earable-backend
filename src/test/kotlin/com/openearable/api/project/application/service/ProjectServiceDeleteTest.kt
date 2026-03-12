@@ -1,9 +1,9 @@
 package com.openearable.api.project.application.service
 
 import com.openearable.api.infrastructure.BaseServiceTest
-import com.openearable.api.factories.TestDataFactory
 import com.openearable.api.common.model.error.ResourceError
 import com.openearable.api.common.model.util.IdGenerator
+import com.openearable.api.factories.ProjectFactory
 import com.openearable.api.project.interfaces.out.ProjectRepository
 import com.openearable.api.project.model.entity.ProjectEntity
 import com.openearable.api.recording.interfaces.out.RecordingRepository
@@ -99,7 +99,7 @@ class ProjectServiceDeleteTest : BaseServiceTest() {
             // Arrange
             val ownerId = IdGenerator.generateId("usr")
             val projectId = IdGenerator.generateId("prj")
-            val project = TestDataFactory.createProject(
+            val project = ProjectFactory.createProjectEntity(
                 projectId = projectId,
                 ownerId = ownerId,
                 projectName = "Empty Project",
@@ -137,7 +137,7 @@ class ProjectServiceDeleteTest : BaseServiceTest() {
                 video = createVideoFile(key = videoKey),
             )
 
-            val project = TestDataFactory.createProject(
+            val project = ProjectFactory.createProjectEntity(
                 projectId = projectId,
                 ownerId = ownerId,
                 projectName = "Video Project",
@@ -173,7 +173,7 @@ class ProjectServiceDeleteTest : BaseServiceTest() {
                 thumbnailKey = thumbnailKey,
             )
 
-            val project = TestDataFactory.createProject(
+            val project = ProjectFactory.createProjectEntity(
                 projectId = projectId,
                 ownerId = ownerId,
                 projectName = "Thumbnail Project",
@@ -212,7 +212,7 @@ class ProjectServiceDeleteTest : BaseServiceTest() {
                 thumbnailKey = null,
             )
 
-            val project = TestDataFactory.createProject(
+            val project = ProjectFactory.createProjectEntity(
                 projectId = projectId,
                 ownerId = ownerId,
                 projectName = "No Thumbnail Project",
@@ -251,7 +251,7 @@ class ProjectServiceDeleteTest : BaseServiceTest() {
                 sensors = listOf(sensor),
             )
 
-            val project = TestDataFactory.createProject(
+            val project = ProjectFactory.createProjectEntity(
                 projectId = projectId,
                 ownerId = ownerId,
                 projectName = "Sensor Project",
@@ -311,7 +311,7 @@ class ProjectServiceDeleteTest : BaseServiceTest() {
                 ),
             )
 
-            val project = TestDataFactory.createProject(
+            val project = ProjectFactory.createProjectEntity(
                 projectId = projectId,
                 ownerId = ownerId,
                 projectName = "Multi Recording Project",
@@ -362,7 +362,7 @@ class ProjectServiceDeleteTest : BaseServiceTest() {
                 userId = ownerId,
             )
 
-            val project = TestDataFactory.createProject(
+            val project = ProjectFactory.createProjectEntity(
                 projectId = projectId,
                 ownerId = ownerId,
                 projectName = "DB Delete Project",
@@ -392,7 +392,7 @@ class ProjectServiceDeleteTest : BaseServiceTest() {
             // Arrange
             val ownerId = IdGenerator.generateId("usr")
             val projectId = IdGenerator.generateId("prj")
-            val project = TestDataFactory.createProject(
+            val project = ProjectFactory.createProjectEntity(
                 projectId = projectId,
                 ownerId = ownerId,
                 projectName = "DB Project Delete",
@@ -418,7 +418,7 @@ class ProjectServiceDeleteTest : BaseServiceTest() {
             // Arrange
             val ownerId = IdGenerator.generateId("usr")
             val projectId = IdGenerator.generateId("prj")
-            val project = TestDataFactory.createProject(
+            val project = ProjectFactory.createProjectEntity(
                 projectId = projectId,
                 ownerId = ownerId,
                 projectName = "No Recordings",
@@ -452,7 +452,7 @@ class ProjectServiceDeleteTest : BaseServiceTest() {
             val ownerId = IdGenerator.generateId("usr")
             val nonOwnerId = IdGenerator.generateId("usr")
             val projectId = IdGenerator.generateId("prj")
-            val project = TestDataFactory.createProject(
+            val project = ProjectFactory.createProjectEntity(
                 projectId = projectId,
                 ownerId = ownerId,
                 projectName = "Protected Project",
@@ -481,7 +481,7 @@ class ProjectServiceDeleteTest : BaseServiceTest() {
             val ownerId = IdGenerator.generateId("usr")
             val viewerId = IdGenerator.generateId("usr")
             val projectId = IdGenerator.generateId("prj")
-            val project = TestDataFactory.createProject(
+            val project = ProjectFactory.createProjectEntity(
                 projectId = projectId,
                 ownerId = ownerId,
                 projectName = "Viewable Project",
@@ -509,7 +509,7 @@ class ProjectServiceDeleteTest : BaseServiceTest() {
             val ownerId = IdGenerator.generateId("usr")
             val editorId = IdGenerator.generateId("usr")
             val projectId = IdGenerator.generateId("prj")
-            val project = TestDataFactory.createProject(
+            val project = ProjectFactory.createProjectEntity(
                 projectId = projectId,
                 ownerId = ownerId,
                 projectName = "Editable Project",
@@ -537,7 +537,7 @@ class ProjectServiceDeleteTest : BaseServiceTest() {
             val ownerId = IdGenerator.generateId("usr")
             val strangerId = IdGenerator.generateId("usr")
             val projectId = IdGenerator.generateId("prj")
-            val project = TestDataFactory.createProject(
+            val project = ProjectFactory.createProjectEntity(
                 projectId = projectId,
                 ownerId = ownerId,
                 projectName = "Private Project",
@@ -561,7 +561,7 @@ class ProjectServiceDeleteTest : BaseServiceTest() {
             val ownerId = IdGenerator.generateId("usr")
             val nonOwnerId = IdGenerator.generateId("usr")
             val projectId = IdGenerator.generateId("prj")
-            val project = TestDataFactory.createProject(
+            val project = ProjectFactory.createProjectEntity(
                 projectId = projectId,
                 ownerId = ownerId,
                 projectName = "Protected Project",
@@ -657,7 +657,7 @@ class ProjectServiceDeleteTest : BaseServiceTest() {
             val ownerId = IdGenerator.generateId("usr")
             val projectId = IdGenerator.generateId("prj")
             val recordingId = IdGenerator.generateId("rcd")
-            val project = TestDataFactory.createProject(
+            val project = ProjectFactory.createProjectEntity(
                 projectId = projectId,
                 ownerId = ownerId,
                 projectName = "Exception Project",
@@ -688,7 +688,7 @@ class ProjectServiceDeleteTest : BaseServiceTest() {
                 userId = ownerId,
             )
 
-            val project = TestDataFactory.createProject(
+            val project = ProjectFactory.createProjectEntity(
                 projectId = projectId,
                 ownerId = ownerId,
                 projectName = "Storage Exception Project",
@@ -720,7 +720,7 @@ class ProjectServiceDeleteTest : BaseServiceTest() {
                 userId = ownerId,
             )
 
-            val project = TestDataFactory.createProject(
+            val project = ProjectFactory.createProjectEntity(
                 projectId = projectId,
                 ownerId = ownerId,
                 projectName = "Delete All Exception",
@@ -746,7 +746,7 @@ class ProjectServiceDeleteTest : BaseServiceTest() {
             // Arrange
             val ownerId = IdGenerator.generateId("usr")
             val projectId = IdGenerator.generateId("prj")
-            val project = TestDataFactory.createProject(
+            val project = ProjectFactory.createProjectEntity(
                 projectId = projectId,
                 ownerId = ownerId,
                 projectName = "Project Delete Exception",
@@ -785,7 +785,7 @@ class ProjectServiceDeleteTest : BaseServiceTest() {
                 userId = ownerId,
             )
 
-            val project = TestDataFactory.createProject(
+            val project = ProjectFactory.createProjectEntity(
                 projectId = projectId,
                 ownerId = ownerId,
                 projectName = "Order Project",
@@ -831,7 +831,7 @@ class ProjectServiceDeleteTest : BaseServiceTest() {
                 sensors = sensors,
             )
 
-            val project = TestDataFactory.createProject(
+            val project = ProjectFactory.createProjectEntity(
                 projectId = projectId,
                 ownerId = ownerId,
                 projectName = "Multi Sensor Project",
@@ -876,7 +876,7 @@ class ProjectServiceDeleteTest : BaseServiceTest() {
                 sensors = listOf(createSensor(file = createSensorFile(key = sensorKey))),
             )
 
-            val project = TestDataFactory.createProject(
+            val project = ProjectFactory.createProjectEntity(
                 projectId = projectId,
                 ownerId = ownerId,
                 projectName = "Full Recording Project",

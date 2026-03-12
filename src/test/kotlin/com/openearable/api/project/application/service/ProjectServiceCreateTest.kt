@@ -1,9 +1,9 @@
 package com.openearable.api.project.application.service
 
 import com.openearable.api.infrastructure.BaseServiceTest
-import com.openearable.api.factories.TestDataFactory
 import com.openearable.api.common.model.error.ResourceError
 import com.openearable.api.common.model.util.IdGenerator
+import com.openearable.api.factories.ProjectFactory
 import com.openearable.api.project.interfaces.out.ProjectRepository
 import com.openearable.api.project.model.entity.ProjectEntity
 import com.openearable.api.project.model.http.CreateProjectRequest
@@ -41,7 +41,7 @@ class ProjectServiceCreateTest : BaseServiceTest() {
     }
 
     private fun setupExistingProject(userId: String, projectName: String): ProjectEntity {
-        val existing = TestDataFactory.createProject(
+        val existing = ProjectFactory.createProjectEntity(
             ownerId = userId,
             projectName = projectName,
         )
@@ -346,7 +346,7 @@ class ProjectServiceCreateTest : BaseServiceTest() {
         fun testDuplicateDetectionUsesExactNameMatch() {
             // Arrange
             val userId = IdGenerator.generateId("usr")
-            val existingProject = TestDataFactory.createProject(
+            val existingProject = ProjectFactory.createProjectEntity(
                 ownerId = userId,
                 projectName = "My Project",
             )
@@ -368,9 +368,9 @@ class ProjectServiceCreateTest : BaseServiceTest() {
         fun testDuplicateDetectionAmongMultipleProjects() {
             // Arrange
             val userId = IdGenerator.generateId("usr")
-            val project1 = TestDataFactory.createProject(ownerId = userId, projectName = "Alpha")
-            val project2 = TestDataFactory.createProject(ownerId = userId, projectName = "Beta")
-            val project3 = TestDataFactory.createProject(ownerId = userId, projectName = "Gamma")
+            val project1 = ProjectFactory.createProjectEntity(ownerId = userId, projectName = "Alpha")
+            val project2 = ProjectFactory.createProjectEntity(ownerId = userId, projectName = "Beta")
+            val project3 = ProjectFactory.createProjectEntity(ownerId = userId, projectName = "Gamma")
 
             every { projectRepository.findAllByUserId(userId) } returns listOf(project1, project2, project3)
 
@@ -389,8 +389,8 @@ class ProjectServiceCreateTest : BaseServiceTest() {
         fun testNoDuplicateAmongDifferentNames() {
             // Arrange
             val userId = IdGenerator.generateId("usr")
-            val project1 = TestDataFactory.createProject(ownerId = userId, projectName = "Alpha")
-            val project2 = TestDataFactory.createProject(ownerId = userId, projectName = "Beta")
+            val project1 = ProjectFactory.createProjectEntity(ownerId = userId, projectName = "Alpha")
+            val project2 = ProjectFactory.createProjectEntity(ownerId = userId, projectName = "Beta")
 
             every { projectRepository.findAllByUserId(userId) } returns listOf(project1, project2)
             setupSaveReturnsInput()
@@ -410,7 +410,7 @@ class ProjectServiceCreateTest : BaseServiceTest() {
         fun testDuplicateDetectionIsCaseSensitive() {
             // Arrange
             val userId = IdGenerator.generateId("usr")
-            val existingProject = TestDataFactory.createProject(
+            val existingProject = ProjectFactory.createProjectEntity(
                 ownerId = userId,
                 projectName = "My Project",
             )

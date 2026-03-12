@@ -1,9 +1,10 @@
 package com.openearable.api.project.application.service
 
 import com.openearable.api.infrastructure.BaseServiceTest
-import com.openearable.api.factories.TestDataFactory
 import com.openearable.api.common.model.error.ResourceError
 import com.openearable.api.common.model.util.IdGenerator
+import com.openearable.api.factories.ProjectFactory
+import com.openearable.api.factories.UnitUserFactory
 import com.openearable.api.project.interfaces.out.ProjectRepository
 import com.openearable.api.project.model.entity.ProjectEntity
 import com.openearable.api.project.model.http.AddProjectUserRequest
@@ -83,8 +84,8 @@ class ProjectServiceUserManagementTest : BaseServiceTest() {
         fun testAddUserSuccess() {
             // Arrange
             val ownerId = IdGenerator.generateId("usr")
-            val project = TestDataFactory.createProject(ownerId = ownerId)
-            val userToAdd = TestDataFactory.createUser(emailAddress = "newuser@example.com")
+            val project = ProjectFactory.createProjectEntity(ownerId = ownerId, users = emptyList())
+            val userToAdd = UnitUserFactory.createUserEntity(emailAddress = "newuser@example.com")
             val request = AddProjectUserRequest(
                 emailAddress = "newuser@example.com",
                 role = ProjectEntity.ProjectRole.EDITOR,
@@ -94,7 +95,7 @@ class ProjectServiceUserManagementTest : BaseServiceTest() {
             setupUserFoundByEmail("newuser@example.com", userToAdd)
             setupSaveReturnsInput()
             setupUserResolution(
-                TestDataFactory.createUser(userId = ownerId, emailAddress = "owner@example.com"),
+                UnitUserFactory.createUserEntity(userId = ownerId, emailAddress = "owner@example.com"),
                 userToAdd,
             )
 
@@ -115,7 +116,7 @@ class ProjectServiceUserManagementTest : BaseServiceTest() {
         fun testAddUserEmailNotFound() {
             // Arrange
             val ownerId = IdGenerator.generateId("usr")
-            val project = TestDataFactory.createProject(ownerId = ownerId)
+            val project = ProjectFactory.createProjectEntity(ownerId = ownerId)
             val request = AddProjectUserRequest(
                 emailAddress = "nonexistent@example.com",
                 role = ProjectEntity.ProjectRole.VIEWER,
@@ -141,8 +142,8 @@ class ProjectServiceUserManagementTest : BaseServiceTest() {
         fun testAddDuplicateUser() {
             // Arrange
             val ownerId = IdGenerator.generateId("usr")
-            val existingMember = TestDataFactory.createUser(emailAddress = "member@example.com")
-            val project = TestDataFactory.createProject(
+            val existingMember = UnitUserFactory.createUserEntity(emailAddress = "member@example.com")
+            val project = ProjectFactory.createProjectEntity(
                 ownerId = ownerId,
                 users = listOf(
                     ProjectEntity.ProjectUser(userId = ownerId, role = ProjectEntity.ProjectRole.OWNER),
@@ -173,7 +174,7 @@ class ProjectServiceUserManagementTest : BaseServiceTest() {
             // Arrange
             val ownerId = IdGenerator.generateId("usr")
             val nonOwnerId = IdGenerator.generateId("usr")
-            val project = TestDataFactory.createProject(ownerId = ownerId)
+            val project = ProjectFactory.createProjectEntity(ownerId = ownerId)
             val request = AddProjectUserRequest(
                 emailAddress = "someone@example.com",
                 role = ProjectEntity.ProjectRole.VIEWER,
@@ -198,8 +199,8 @@ class ProjectServiceUserManagementTest : BaseServiceTest() {
         fun testAddUserWithViewerRole() {
             // Arrange
             val ownerId = IdGenerator.generateId("usr")
-            val project = TestDataFactory.createProject(ownerId = ownerId)
-            val viewer = TestDataFactory.createUser(emailAddress = "viewer@example.com")
+            val project = ProjectFactory.createProjectEntity(ownerId = ownerId, users = emptyList())
+            val viewer = UnitUserFactory.createUserEntity(emailAddress = "viewer@example.com")
             val request = AddProjectUserRequest(
                 emailAddress = "viewer@example.com",
                 role = ProjectEntity.ProjectRole.VIEWER,
@@ -209,7 +210,7 @@ class ProjectServiceUserManagementTest : BaseServiceTest() {
             setupUserFoundByEmail("viewer@example.com", viewer)
             setupSaveReturnsInput()
             setupUserResolution(
-                TestDataFactory.createUser(userId = ownerId, emailAddress = "owner@example.com"),
+                UnitUserFactory.createUserEntity(userId = ownerId, emailAddress = "owner@example.com"),
                 viewer,
             )
 
@@ -228,8 +229,8 @@ class ProjectServiceUserManagementTest : BaseServiceTest() {
         fun testAddUserWithEditorRole() {
             // Arrange
             val ownerId = IdGenerator.generateId("usr")
-            val project = TestDataFactory.createProject(ownerId = ownerId)
-            val editor = TestDataFactory.createUser(emailAddress = "editor@example.com")
+            val project = ProjectFactory.createProjectEntity(ownerId = ownerId, users = emptyList())
+            val editor = UnitUserFactory.createUserEntity(emailAddress = "editor@example.com")
             val request = AddProjectUserRequest(
                 emailAddress = "editor@example.com",
                 role = ProjectEntity.ProjectRole.EDITOR,
@@ -239,7 +240,7 @@ class ProjectServiceUserManagementTest : BaseServiceTest() {
             setupUserFoundByEmail("editor@example.com", editor)
             setupSaveReturnsInput()
             setupUserResolution(
-                TestDataFactory.createUser(userId = ownerId, emailAddress = "owner@example.com"),
+                UnitUserFactory.createUserEntity(userId = ownerId, emailAddress = "owner@example.com"),
                 editor,
             )
 
@@ -258,8 +259,8 @@ class ProjectServiceUserManagementTest : BaseServiceTest() {
         fun testAddUserCaseInsensitiveEmail() {
 
             val ownerId = IdGenerator.generateId("usr")
-            val project = TestDataFactory.createProject(ownerId = ownerId)
-            val user = TestDataFactory.createUser(emailAddress = "user@example.com")
+            val project = ProjectFactory.createProjectEntity(ownerId = ownerId, users = emptyList())
+            val user = UnitUserFactory.createUserEntity(emailAddress = "user@example.com")
             val request = AddProjectUserRequest(
                 emailAddress = "USER@EXAMPLE.COM",
                 role = ProjectEntity.ProjectRole.EDITOR,
@@ -269,7 +270,7 @@ class ProjectServiceUserManagementTest : BaseServiceTest() {
             setupUserFoundByEmail("user@example.com", user)
             setupSaveReturnsInput()
             setupUserResolution(
-                TestDataFactory.createUser(userId = ownerId, emailAddress = "owner@example.com"),
+                UnitUserFactory.createUserEntity(userId = ownerId, emailAddress = "owner@example.com"),
                 user,
             )
 
@@ -287,8 +288,8 @@ class ProjectServiceUserManagementTest : BaseServiceTest() {
         fun testAddUserTrimsWhitespace() {
 
             val ownerId = IdGenerator.generateId("usr")
-            val project = TestDataFactory.createProject(ownerId = ownerId)
-            val user = TestDataFactory.createUser(emailAddress = "user@example.com")
+            val project = ProjectFactory.createProjectEntity(ownerId = ownerId, users = emptyList())
+            val user = UnitUserFactory.createUserEntity(emailAddress = "user@example.com")
             val request = AddProjectUserRequest(
                 emailAddress = "  user@example.com  ",
                 role = ProjectEntity.ProjectRole.VIEWER,
@@ -298,7 +299,7 @@ class ProjectServiceUserManagementTest : BaseServiceTest() {
             setupUserFoundByEmail("user@example.com", user)
             setupSaveReturnsInput()
             setupUserResolution(
-                TestDataFactory.createUser(userId = ownerId, emailAddress = "owner@example.com"),
+                UnitUserFactory.createUserEntity(userId = ownerId, emailAddress = "owner@example.com"),
                 user,
             )
 
@@ -348,7 +349,7 @@ class ProjectServiceUserManagementTest : BaseServiceTest() {
             // Arrange
             val ownerId = IdGenerator.generateId("usr")
             val memberId = IdGenerator.generateId("usr")
-            val project = TestDataFactory.createProject(
+            val project = ProjectFactory.createProjectEntity(
                 ownerId = ownerId,
                 users = listOf(
                     ProjectEntity.ProjectUser(userId = ownerId, role = ProjectEntity.ProjectRole.OWNER),
@@ -363,8 +364,8 @@ class ProjectServiceUserManagementTest : BaseServiceTest() {
             setupProjectFound(project)
             setupSaveReturnsInput()
             setupUserResolution(
-                TestDataFactory.createUser(userId = ownerId, emailAddress = "owner@example.com"),
-                TestDataFactory.createUser(userId = memberId, emailAddress = "member@example.com"),
+                UnitUserFactory.createUserEntity(userId = ownerId, emailAddress = "owner@example.com"),
+                UnitUserFactory.createUserEntity(userId = memberId, emailAddress = "member@example.com"),
             )
 
             // Act
@@ -383,7 +384,7 @@ class ProjectServiceUserManagementTest : BaseServiceTest() {
             // The implementation explicitly prevents assigning OWNER role
             val ownerId = IdGenerator.generateId("usr")
             val memberId = IdGenerator.generateId("usr")
-            val project = TestDataFactory.createProject(
+            val project = ProjectFactory.createProjectEntity(
                 ownerId = ownerId,
                 users = listOf(
                     ProjectEntity.ProjectUser(userId = ownerId, role = ProjectEntity.ProjectRole.OWNER),
@@ -414,7 +415,7 @@ class ProjectServiceUserManagementTest : BaseServiceTest() {
             val ownerId = IdGenerator.generateId("usr")
             val nonOwnerId = IdGenerator.generateId("usr")
             val memberId = IdGenerator.generateId("usr")
-            val project = TestDataFactory.createProject(
+            val project = ProjectFactory.createProjectEntity(
                 ownerId = ownerId,
                 users = listOf(
                     ProjectEntity.ProjectUser(userId = ownerId, role = ProjectEntity.ProjectRole.OWNER),
@@ -446,7 +447,7 @@ class ProjectServiceUserManagementTest : BaseServiceTest() {
             // Arrange
             val ownerId = IdGenerator.generateId("usr")
             val unknownUserId = IdGenerator.generateId("usr")
-            val project = TestDataFactory.createProject(ownerId = ownerId)
+            val project = ProjectFactory.createProjectEntity(ownerId = ownerId)
             val request = UpdateProjectUserRequest(
                 userId = unknownUserId,
                 role = ProjectEntity.ProjectRole.EDITOR,
@@ -493,7 +494,7 @@ class ProjectServiceUserManagementTest : BaseServiceTest() {
         fun testUpdateOwnerRoleFails() {
 
             val ownerId = IdGenerator.generateId("usr")
-            val project = TestDataFactory.createProject(ownerId = ownerId)
+            val project = ProjectFactory.createProjectEntity(ownerId = ownerId)
             val request = UpdateProjectUserRequest(
                 userId = ownerId,
                 role = ProjectEntity.ProjectRole.OWNER,
@@ -517,7 +518,7 @@ class ProjectServiceUserManagementTest : BaseServiceTest() {
             // Arrange
             val ownerId = IdGenerator.generateId("usr")
             val viewerId = IdGenerator.generateId("usr")
-            val project = TestDataFactory.createProject(
+            val project = ProjectFactory.createProjectEntity(
                 ownerId = ownerId,
                 users = listOf(
                     ProjectEntity.ProjectUser(userId = ownerId, role = ProjectEntity.ProjectRole.OWNER),
@@ -532,8 +533,8 @@ class ProjectServiceUserManagementTest : BaseServiceTest() {
             setupProjectFound(project)
             setupSaveReturnsInput()
             setupUserResolution(
-                TestDataFactory.createUser(userId = ownerId, emailAddress = "owner@example.com"),
-                TestDataFactory.createUser(userId = viewerId, emailAddress = "viewer@example.com"),
+                UnitUserFactory.createUserEntity(userId = ownerId, emailAddress = "owner@example.com"),
+                UnitUserFactory.createUserEntity(userId = viewerId, emailAddress = "viewer@example.com"),
             )
 
             // Act
@@ -561,7 +562,7 @@ class ProjectServiceUserManagementTest : BaseServiceTest() {
             // Arrange
             val ownerId = IdGenerator.generateId("usr")
             val memberId = IdGenerator.generateId("usr")
-            val project = TestDataFactory.createProject(
+            val project = ProjectFactory.createProjectEntity(
                 ownerId = ownerId,
                 users = listOf(
                     ProjectEntity.ProjectUser(userId = ownerId, role = ProjectEntity.ProjectRole.OWNER),
@@ -590,7 +591,7 @@ class ProjectServiceUserManagementTest : BaseServiceTest() {
             val ownerId = IdGenerator.generateId("usr")
             val nonOwnerId = IdGenerator.generateId("usr")
             val memberId = IdGenerator.generateId("usr")
-            val project = TestDataFactory.createProject(
+            val project = ProjectFactory.createProjectEntity(
                 ownerId = ownerId,
                 users = listOf(
                     ProjectEntity.ProjectUser(userId = ownerId, role = ProjectEntity.ProjectRole.OWNER),
@@ -618,7 +619,7 @@ class ProjectServiceUserManagementTest : BaseServiceTest() {
             // Arrange
             val ownerId = IdGenerator.generateId("usr")
             val unknownUserId = IdGenerator.generateId("usr")
-            val project = TestDataFactory.createProject(ownerId = ownerId)
+            val project = ProjectFactory.createProjectEntity(ownerId = ownerId)
 
             setupProjectFound(project)
 
@@ -657,11 +658,9 @@ class ProjectServiceUserManagementTest : BaseServiceTest() {
         fun testRemoveOwnerNotExplicitlyPrevented() {
 
             val ownerId = IdGenerator.generateId("usr")
-            val project = TestDataFactory.createProject(
+            val project = ProjectFactory.createProjectEntity(
                 ownerId = ownerId,
-                users = listOf(
-                    ProjectEntity.ProjectUser(userId = ownerId, role = ProjectEntity.ProjectRole.OWNER),
-                ),
+                users = listOf(),
             )
 
             setupProjectFound(project)
@@ -689,7 +688,7 @@ class ProjectServiceUserManagementTest : BaseServiceTest() {
             // Arrange
             val ownerId = IdGenerator.generateId("usr")
             val memberId = IdGenerator.generateId("usr")
-            val project = TestDataFactory.createProject(
+            val project = ProjectFactory.createProjectEntity(
                 ownerId = ownerId,
                 users = listOf(
                     ProjectEntity.ProjectUser(userId = ownerId, role = ProjectEntity.ProjectRole.OWNER),
@@ -716,7 +715,7 @@ class ProjectServiceUserManagementTest : BaseServiceTest() {
         fun testOwnerCannotLeaveProject() {
 
             val ownerId = IdGenerator.generateId("usr")
-            val project = TestDataFactory.createProject(ownerId = ownerId)
+            val project = ProjectFactory.createProjectEntity(ownerId = ownerId)
 
             setupProjectFound(project)
 
@@ -737,7 +736,7 @@ class ProjectServiceUserManagementTest : BaseServiceTest() {
             // Arrange
             val ownerId = IdGenerator.generateId("usr")
             val nonMemberId = IdGenerator.generateId("usr")
-            val project = TestDataFactory.createProject(ownerId = ownerId)
+            val project = ProjectFactory.createProjectEntity(ownerId = ownerId)
 
             setupProjectFound(project)
 
@@ -777,7 +776,7 @@ class ProjectServiceUserManagementTest : BaseServiceTest() {
 
             val ownerId = IdGenerator.generateId("usr")
             val strangerId = IdGenerator.generateId("usr")
-            val project = TestDataFactory.createProject(
+            val project = ProjectFactory.createProjectEntity(
                 ownerId = ownerId,
                 users = listOf(
                     ProjectEntity.ProjectUser(userId = ownerId, role = ProjectEntity.ProjectRole.OWNER),
