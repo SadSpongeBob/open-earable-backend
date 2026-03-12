@@ -156,7 +156,6 @@ class ProjectServiceGetTest : BaseServiceTest() {
                 projectId = projectId,
                 ownerId = existingUserId,
                 users = listOf(
-                    ProjectEntity.ProjectUser(userId = existingUserId, role = ProjectEntity.ProjectRole.OWNER),
                     ProjectEntity.ProjectUser(userId = missingUserId, role = ProjectEntity.ProjectRole.EDITOR),
                 ),
             )
@@ -193,9 +192,7 @@ class ProjectServiceGetTest : BaseServiceTest() {
             val project = ProjectFactory.createProjectEntity(
                 projectId = projectId,
                 ownerId = userId,
-                users = listOf(
-                    ProjectEntity.ProjectUser(userId = userId, role = ProjectEntity.ProjectRole.OWNER),
-                ),
+                users = emptyList(),
             )
 
             val user = UnitUserFactory.createUserEntity(userId = userId, pictureKey = pictureKey)
@@ -228,9 +225,7 @@ class ProjectServiceGetTest : BaseServiceTest() {
             val project = ProjectFactory.createProjectEntity(
                 projectId = projectId,
                 ownerId = userId,
-                users = listOf(
-                    ProjectEntity.ProjectUser(userId = userId, role = ProjectEntity.ProjectRole.OWNER),
-                ),
+                users = emptyList(),
             )
 
             val user = UnitUserFactory.createUserEntity(userId = userId)
