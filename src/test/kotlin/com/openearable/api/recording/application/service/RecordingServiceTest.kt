@@ -320,6 +320,8 @@ class RecordingServiceTest : BaseServiceTest() {
                 RecordingFactory.createRecordingEntity(
                     recordingId = recordingId,
                     userId = userId,
+                    uploadStatus = RecordingEntity.UploadStatus.PENDING,
+                    thumbnailKey = S3KeyFactory.imageKey(userId, "thumbnail"),
                     sensors =
                         listOf(
                             RecordingFactory.createSensor(
@@ -333,8 +335,6 @@ class RecordingServiceTest : BaseServiceTest() {
                                 index = 1,
                             ),
                         ),
-                    uploadStatus = RecordingEntity.UploadStatus.PENDING,
-                    thumbnailKey = S3KeyFactory.imageKey(userId, "thumbnail"),
                 )
 
             setupSuccessfulUploadMocks(recording = recording)
@@ -363,9 +363,9 @@ class RecordingServiceTest : BaseServiceTest() {
                 RecordingFactory.createRecordingEntity(
                     recordingId = recordingId,
                     userId = userId,
-                    sensors = emptyList(),
                     uploadStatus = RecordingEntity.UploadStatus.PENDING,
                     thumbnailKey = S3KeyFactory.imageKey(userId, "thumbnail"),
+                    sensors = emptyList(),
                 )
 
             setupSuccessfulUploadMocks(recording = recording)
@@ -389,9 +389,9 @@ class RecordingServiceTest : BaseServiceTest() {
                 RecordingFactory.createRecordingEntity(
                     recordingId = recordingId,
                     userId = userId,
-                    sensors = emptyList(),
                     uploadStatus = RecordingEntity.UploadStatus.PENDING,
                     thumbnailKey = null,
+                    sensors = emptyList(),
                 )
 
             setupSuccessfulUploadMocks(recording = recording)
@@ -487,8 +487,8 @@ class RecordingServiceTest : BaseServiceTest() {
                 RecordingFactory.createRecordingEntity(
                     recordingId = recordingId,
                     userId = userId,
-                    sensors = listOf(sensor),
                     uploadStatus = RecordingEntity.UploadStatus.PENDING,
+                    sensors = listOf(sensor),
                 )
 
             every { recordingRepository.findById(recordingId) } returns Optional.of(recording)
@@ -1071,8 +1071,8 @@ class RecordingServiceTest : BaseServiceTest() {
                     recordingId = recordingId,
                     userId = userId,
                     projectId = null,
-                    sensors = listOf(sensor1, sensor2),
                     thumbnailKey = S3KeyFactory.imageKey(userId, "thumbnail"),
+                    sensors = listOf(sensor1, sensor2),
                 )
 
             every { recordingRepository.findById(recordingId) } returns Optional.of(recording)
@@ -1105,8 +1105,8 @@ class RecordingServiceTest : BaseServiceTest() {
                     recordingId = recordingId,
                     userId = userId,
                     projectId = null,
-                    sensors = emptyList(),
                     thumbnailKey = null,
+                    sensors = emptyList(),
                 )
 
             every { recordingRepository.findById(recordingId) } returns Optional.of(recording)

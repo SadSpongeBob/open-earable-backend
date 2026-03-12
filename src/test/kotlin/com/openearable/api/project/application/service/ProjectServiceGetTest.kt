@@ -1,9 +1,11 @@
 package com.openearable.api.project.application.service
 
-import com.openearable.api.infrastructure.BaseServiceTest
-import com.openearable.api.factories.TestDataFactory
 import com.openearable.api.common.model.error.ResourceError
 import com.openearable.api.common.model.util.IdGenerator
+import com.openearable.api.factories.ProjectFactory
+import com.openearable.api.factories.RecordingFactory
+import com.openearable.api.factories.UnitUserFactory
+import com.openearable.api.infrastructure.BaseServiceTest
 import com.openearable.api.project.interfaces.out.ProjectRepository
 import com.openearable.api.project.model.entity.ProjectEntity
 import com.openearable.api.recording.interfaces.out.RecordingRepository
@@ -18,7 +20,7 @@ import io.mockk.verify
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
-import java.util.Optional
+import java.util.*
 
 @DisplayName("ProjectService - Get Tests")
 class ProjectServiceGetTest : BaseServiceTest() {
@@ -150,16 +152,15 @@ class ProjectServiceGetTest : BaseServiceTest() {
             val existingUserId = IdGenerator.generateId("usr")
             val missingUserId = IdGenerator.generateId("usr")
 
-            val project = TestDataFactory.createProject(
+            val project = ProjectFactory.createProjectEntity(
                 projectId = projectId,
                 ownerId = existingUserId,
                 users = listOf(
-                    ProjectEntity.ProjectUser(userId = existingUserId, role = ProjectEntity.ProjectRole.OWNER),
                     ProjectEntity.ProjectUser(userId = missingUserId, role = ProjectEntity.ProjectRole.EDITOR),
                 ),
             )
 
-            val existingUser = TestDataFactory.createUser(userId = existingUserId, pictureKey = null)
+            val existingUser = UnitUserFactory.createUserEntity(userId = existingUserId)
 
             every { projectRepository.findById(projectId) } returns Optional.of(project)
             every { userRepository.findById(existingUserId) } returns Optional.of(existingUser)
@@ -188,15 +189,13 @@ class ProjectServiceGetTest : BaseServiceTest() {
             val pictureKey = "users/$userId/profile.jpg"
             val expectedPictureUrl = "https://s3.example.com/$pictureKey?presigned"
 
-            val project = TestDataFactory.createProject(
+            val project = ProjectFactory.createProjectEntity(
                 projectId = projectId,
                 ownerId = userId,
-                users = listOf(
-                    ProjectEntity.ProjectUser(userId = userId, role = ProjectEntity.ProjectRole.OWNER),
-                ),
+                users = emptyList(),
             )
 
-            val user = TestDataFactory.createUser(userId = userId, pictureKey = pictureKey)
+            val user = UnitUserFactory.createUserEntity(userId = userId, pictureKey = pictureKey)
 
             every { projectRepository.findById(projectId) } returns Optional.of(project)
             every { userRepository.findById(userId) } returns Optional.of(user)
@@ -223,15 +222,13 @@ class ProjectServiceGetTest : BaseServiceTest() {
             val projectId = IdGenerator.generateId("prj")
             val userId = IdGenerator.generateId("usr")
 
-            val project = TestDataFactory.createProject(
+            val project = ProjectFactory.createProjectEntity(
                 projectId = projectId,
                 ownerId = userId,
-                users = listOf(
-                    ProjectEntity.ProjectUser(userId = userId, role = ProjectEntity.ProjectRole.OWNER),
-                ),
+                users = emptyList(),
             )
 
-            val user = TestDataFactory.createUser(userId = userId, pictureKey = null)
+            val user = UnitUserFactory.createUserEntity(userId = userId)
 
             every { projectRepository.findById(projectId) } returns Optional.of(project)
             every { userRepository.findById(userId) } returns Optional.of(user)
@@ -266,14 +263,14 @@ class ProjectServiceGetTest : BaseServiceTest() {
             val thumbnailKey = "recordings/$recordingId/thumbnail.jpg"
             val expectedThumbnailUrl = "https://s3.example.com/$thumbnailKey?presigned"
 
-            val recording = TestDataFactory.createRecording(
+            val recording = RecordingFactory.createRecordingEntity(
                 recordingId = recordingId,
                 projectId = projectId,
                 userId = userId,
                 thumbnailKey = thumbnailKey,
             )
 
-            val project = TestDataFactory.createProject(
+            val project = ProjectFactory.createProjectEntity(
                 projectId = projectId,
                 ownerId = userId,
                 recordingIds = listOf(recordingId),
@@ -305,14 +302,14 @@ class ProjectServiceGetTest : BaseServiceTest() {
             val projectId = IdGenerator.generateId("prj")
             val recordingId = IdGenerator.generateId("rcd")
 
-            val recording = TestDataFactory.createRecording(
+            val recording = RecordingFactory.createRecordingEntity(
                 recordingId = recordingId,
                 projectId = projectId,
                 userId = userId,
                 thumbnailKey = null,
             )
 
-            val project = TestDataFactory.createProject(
+            val project = ProjectFactory.createProjectEntity(
                 projectId = projectId,
                 ownerId = userId,
                 recordingIds = listOf(recordingId),
@@ -376,7 +373,7 @@ class ProjectServiceGetTest : BaseServiceTest() {
             val userId = IdGenerator.generateId("usr")
             val projectId = IdGenerator.generateId("prj")
             val recordingId = IdGenerator.generateId("rcd")
-            val project = TestDataFactory.createProject(
+            val project = ProjectFactory.createProjectEntity(
                 projectId = projectId,
                 ownerId = userId,
                 recordingIds = listOf(recordingId),
@@ -414,7 +411,7 @@ class ProjectServiceGetTest : BaseServiceTest() {
             // Arrange
             val projectId = IdGenerator.generateId("prj")
             val userId = IdGenerator.generateId("usr")
-            val project = TestDataFactory.createProject(
+            val project = ProjectFactory.createProjectEntity(
                 projectId = projectId,
                 ownerId = userId,
             )

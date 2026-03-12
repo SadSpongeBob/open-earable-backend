@@ -84,7 +84,7 @@ class RecordingIT : RestTestClient() {
             val name = faker.funnyName.name()
 
             val recordingEntity =
-                RecordingFactory.createRecordingEntity(projectId = projectId, name = name)
+                RecordingFactory.createRecordingEntity(name = name, projectId = projectId)
             recordingRepository.save(recordingEntity)
 
             val result = recordingRepository.existsByNameAndProjectId(name, projectId)
@@ -251,9 +251,9 @@ class RecordingIT : RestTestClient() {
             val userId = IdGenerator.generateId("usr")
             val entity =
                 RecordingFactory.createRecordingEntity(
+                    userId = userId,
                     name = name,
                     projectId = null,
-                    userId = userId,
                 )
             recordingRepository.save(entity)
 
@@ -270,9 +270,9 @@ class RecordingIT : RestTestClient() {
             val userId = IdGenerator.generateId("usr")
             val entity =
                 RecordingFactory.createRecordingEntity(
+                    userId = userId,
                     name = name,
                     projectId = null,
-                    userId = userId,
                 )
             recordingRepository.save(entity)
 
@@ -310,9 +310,9 @@ class RecordingIT : RestTestClient() {
             val userId = IdGenerator.generateId("usr")
             val entity =
                 RecordingFactory.createRecordingEntity(
+                    userId = userId,
                     name = initialName,
                     projectId = null,
-                    userId = userId,
                 )
             recordingRepository.save(entity)
 
@@ -333,7 +333,7 @@ class RecordingIT : RestTestClient() {
         @DisplayName("Update Recording Blank Name Error Test")
         fun `should return 400 when update recording`() {
             val userId = IdGenerator.generateId("usr")
-            val entity = RecordingFactory.createRecordingEntity(projectId = null, userId = userId)
+            val entity = RecordingFactory.createRecordingEntity(userId = userId, projectId = null)
             recordingRepository.save(entity)
 
             val request = RecordingFactory.createUpdateRecordingRequest(name = "")
@@ -359,7 +359,7 @@ class RecordingIT : RestTestClient() {
         @DisplayName("Delete Recording Test")
         fun `should return 204 when delete recording`() {
             val userId = IdGenerator.generateId("usr")
-            val entity = RecordingFactory.createRecordingEntity(projectId = null, userId = userId)
+            val entity = RecordingFactory.createRecordingEntity(userId = userId, projectId = null)
             recordingRepository.save(entity)
 
             val response =
@@ -416,8 +416,8 @@ class RecordingIT : RestTestClient() {
             val userId = IdGenerator.generateId("usr")
             val entity =
                 RecordingFactory.createRecordingEntity(
-                    projectId = null,
                     userId = userId,
+                    projectId = null,
                     uploadStatus = RecordingEntity.UploadStatus.COMPLETED,
                 )
             recordingRepository.save(entity)
