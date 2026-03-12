@@ -30,7 +30,7 @@ EXPOSE 8080
 WORKDIR /usr/local/app
 
 # Copy the JAR file from the builder stage
-COPY --from=builder /usr/local/app/target/open-earable-backend-1.0-SNAPSHOT.jar ./server.jar
+COPY --from=builder /usr/local/app/target/open-earable-backend-1.0.0.jar ./server.jar
 
 # Copy other required resources
 COPY ./src/main/resources ./
