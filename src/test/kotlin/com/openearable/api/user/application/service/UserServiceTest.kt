@@ -2,9 +2,11 @@ package com.openearable.api.user.application.service
 
 import arrow.core.Either
 import com.openearable.api.infrastructure.BaseServiceTest
-import com.openearable.api.factories.TestDataFactory
 import com.openearable.api.common.model.error.ResourceError
 import com.openearable.api.common.model.util.IdGenerator
+import com.openearable.api.factories.ProjectFactory
+import com.openearable.api.factories.RecordingFactory
+import com.openearable.api.factories.UnitUserFactory
 import com.openearable.api.project.application.service.ProjectService
 import com.openearable.api.project.interfaces.out.ProjectRepository
 import com.openearable.api.project.model.entity.ProjectEntity
@@ -159,7 +161,7 @@ class UserServiceTest : BaseServiceTest() {
             val userId = IdGenerator.generateId("usr")
             val photoKey = "users/$userId/profile_picture"
             val request = CompletePhotoUploadRequest(key = photoKey)
-            val user = TestDataFactory.createUser(userId = userId, pictureKey = null)
+            val user = UnitUserFactory.createUserEntity(userId = userId, pictureKey = null)
             val photoUrl = "https://s3.example.com/$photoKey?presigned"
 
             every { userRepository.findById(userId) } returns Optional.of(user)
@@ -195,7 +197,7 @@ class UserServiceTest : BaseServiceTest() {
             val oldPhotoKey = "users/$userId/old_profile_picture"
             val newPhotoKey = "users/$userId/profile_picture"
             val request = CompletePhotoUploadRequest(key = newPhotoKey)
-            val user = TestDataFactory.createUser(userId = userId, pictureKey = oldPhotoKey)
+            val user = UnitUserFactory.createUserEntity(userId = userId, pictureKey = oldPhotoKey)
             val photoUrl = "https://s3.example.com/$newPhotoKey?presigned"
 
             every { userRepository.findById(userId) } returns Optional.of(user)
@@ -223,7 +225,7 @@ class UserServiceTest : BaseServiceTest() {
             val userId = IdGenerator.generateId("usr")
             val photoKey = "users/$userId/profile_picture"
             val request = CompletePhotoUploadRequest(key = photoKey)
-            val user = TestDataFactory.createUser(userId = userId, pictureKey = null)
+            val user = UnitUserFactory.createUserEntity(userId = userId, pictureKey = null)
 
             every { userRepository.findById(userId) } returns Optional.of(user)
             every { storageClient.getFileMetadata(photoKey) } returns null
@@ -246,7 +248,7 @@ class UserServiceTest : BaseServiceTest() {
             val userId = IdGenerator.generateId("usr")
             val photoKey = "users/$userId/profile_picture"
             val request = CompletePhotoUploadRequest(key = photoKey)
-            val user = TestDataFactory.createUser(userId = userId, pictureKey = null)
+            val user = UnitUserFactory.createUserEntity(userId = userId, pictureKey = null)
 
             every { userRepository.findById(userId) } returns Optional.of(user)
             every { storageClient.getFileMetadata(photoKey) } returns FileMetadata(
@@ -292,7 +294,7 @@ class UserServiceTest : BaseServiceTest() {
             val userId = IdGenerator.generateId("usr")
             val photoKey = "users/$userId/profile_picture"
             val request = CompletePhotoUploadRequest(key = photoKey)
-            val user = TestDataFactory.createUser(userId = userId, pictureKey = null)
+            val user = UnitUserFactory.createUserEntity(userId = userId, pictureKey = null)
 
             every { userRepository.findById(userId) } returns Optional.of(user)
             every { storageClient.getFileMetadata(photoKey) } throws RuntimeException("S3 error")
@@ -312,7 +314,7 @@ class UserServiceTest : BaseServiceTest() {
             val userId = IdGenerator.generateId("usr")
             val newPhotoKey = "users/$userId/profile_picture"
             val request = CompletePhotoUploadRequest(key = newPhotoKey)
-            val user = TestDataFactory.createUser(userId = userId, pictureKey = null)
+            val user = UnitUserFactory.createUserEntity(userId = userId, pictureKey = null)
 
             every { userRepository.findById(userId) } returns Optional.of(user)
             every { storageClient.getFileMetadata(newPhotoKey) } returns FileMetadata(
@@ -342,7 +344,7 @@ class UserServiceTest : BaseServiceTest() {
             // Arrange
             val userId = IdGenerator.generateId("usr")
             val pictureKey = "users/$userId/profile_picture"
-            val user = TestDataFactory.createUser(userId = userId, pictureKey = pictureKey)
+            val user = UnitUserFactory.createUserEntity(userId = userId, pictureKey = pictureKey)
 
             every { userRepository.findById(userId) } returns Optional.of(user)
             every { storageClient.deleteFile(pictureKey) } returns Unit
@@ -362,7 +364,7 @@ class UserServiceTest : BaseServiceTest() {
         fun testRemovePhotoWhenNoPhoto() {
             // Arrange
             val userId = IdGenerator.generateId("usr")
-            val user = TestDataFactory.createUser(userId = userId, pictureKey = null)
+            val user = UnitUserFactory.createUserEntity(userId = userId, pictureKey = null)
 
             every { userRepository.findById(userId) } returns Optional.of(user)
             every { userRepository.save(any()) } answers { firstArg() }
@@ -401,7 +403,7 @@ class UserServiceTest : BaseServiceTest() {
             // Arrange
             val userId = IdGenerator.generateId("usr")
             val pictureKey = "users/$userId/profile_picture"
-            val user = TestDataFactory.createUser(userId = userId, pictureKey = pictureKey)
+            val user = UnitUserFactory.createUserEntity(userId = userId, pictureKey = pictureKey)
 
             every { userRepository.findById(userId) } returns Optional.of(user)
             every { storageClient.deleteFile(pictureKey) } throws RuntimeException("S3 delete failed")
@@ -420,7 +422,7 @@ class UserServiceTest : BaseServiceTest() {
             // Arrange
             val userId = IdGenerator.generateId("usr")
             val pictureKey = "users/$userId/profile_picture"
-            val user = TestDataFactory.createUser(userId = userId, pictureKey = pictureKey)
+            val user = UnitUserFactory.createUserEntity(userId = userId, pictureKey = pictureKey)
 
             every { userRepository.findById(userId) } returns Optional.of(user)
             every { storageClient.deleteFile(pictureKey) } returns Unit
@@ -446,7 +448,7 @@ class UserServiceTest : BaseServiceTest() {
             val userId = IdGenerator.generateId("usr")
             val pictureKey = "users/$userId/profile_picture"
             val photoUrl = "https://s3.example.com/$pictureKey?presigned"
-            val user = TestDataFactory.createUser(
+            val user = UnitUserFactory.createUserEntity(
                 userId = userId,
                 pictureKey = pictureKey,
                 name = "Test User",
@@ -476,7 +478,7 @@ class UserServiceTest : BaseServiceTest() {
         fun testGetUserWithoutPhoto() {
             // Arrange
             val userId = IdGenerator.generateId("usr")
-            val user = TestDataFactory.createUser(
+            val user = UnitUserFactory.createUserEntity(
                 userId = userId,
                 pictureKey = null,
                 name = "No Photo User",
@@ -536,7 +538,7 @@ class UserServiceTest : BaseServiceTest() {
             // Arrange
             val userId = IdGenerator.generateId("usr")
             val pictureKey = "users/$userId/profile_picture"
-            val user = TestDataFactory.createUser(userId = userId, pictureKey = pictureKey)
+            val user = UnitUserFactory.createUserEntity(userId = userId, pictureKey = pictureKey)
 
             every { userRepository.findById(userId) } returns Optional.of(user)
             every { storageClient.generateGetUrl(pictureKey) } throws RuntimeException("S3 error")
@@ -560,7 +562,7 @@ class UserServiceTest : BaseServiceTest() {
         fun testDeleteAccountNoProjectsNoRecordings() {
             // Arrange
             val userId = IdGenerator.generateId("usr")
-            val user = TestDataFactory.createUser(userId = userId, pictureKey = null)
+            val user = UnitUserFactory.createUserEntity(userId = userId, pictureKey = null)
 
             every { userRepository.findById(userId) } returns Optional.of(user)
             every { projectRepository.findAllByOwnerId(userId) } returns emptyList()
@@ -585,8 +587,8 @@ class UserServiceTest : BaseServiceTest() {
         fun testDeleteAccountDeletesOwnedProjects() {
             // Arrange
             val userId = IdGenerator.generateId("usr")
-            val user = TestDataFactory.createUser(userId = userId, pictureKey = null)
-            val ownedProject = TestDataFactory.createProject(ownerId = userId)
+            val user = UnitUserFactory.createUserEntity(userId = userId, pictureKey = null)
+            val ownedProject = ProjectFactory.createProjectEntity(ownerId = userId)
 
             every { userRepository.findById(userId) } returns Optional.of(user)
             every { projectRepository.findAllByOwnerId(userId) } returns listOf(ownedProject)
@@ -609,8 +611,8 @@ class UserServiceTest : BaseServiceTest() {
             // Arrange
             val userId = IdGenerator.generateId("usr")
             val otherUserId = IdGenerator.generateId("usr")
-            val user = TestDataFactory.createUser(userId = userId, pictureKey = null)
-            val participatingProject = TestDataFactory.createProject(
+            val user = UnitUserFactory.createUserEntity(userId = userId, pictureKey = null)
+            val participatingProject = ProjectFactory.createProjectEntity(
                 ownerId = otherUserId,
                 users = listOf(
                     ProjectEntity.ProjectUser(userId = otherUserId, role = ProjectEntity.ProjectRole.OWNER),
@@ -640,8 +642,8 @@ class UserServiceTest : BaseServiceTest() {
         fun testDeleteAccountDeletesOrphanedRecordings() {
             // Arrange
             val userId = IdGenerator.generateId("usr")
-            val user = TestDataFactory.createUser(userId = userId, pictureKey = null)
-            val orphanedRecording = TestDataFactory.createRecording(
+            val user = UnitUserFactory.createUserEntity(userId = userId, pictureKey = null)
+            val orphanedRecording = RecordingFactory.createRecordingEntity(
                 userId = userId,
                 projectId = null,
             )
@@ -667,8 +669,8 @@ class UserServiceTest : BaseServiceTest() {
             // Arrange
             val userId = IdGenerator.generateId("usr")
             val projectId = IdGenerator.generateId("prj")
-            val user = TestDataFactory.createUser(userId = userId, pictureKey = null)
-            val projectRecording = TestDataFactory.createRecording(
+            val user = UnitUserFactory.createUserEntity(userId = userId, pictureKey = null)
+            val projectRecording = RecordingFactory.createRecordingEntity(
                 userId = userId,
                 projectId = projectId, // Has a projectId, so NOT orphaned
             )
@@ -693,7 +695,7 @@ class UserServiceTest : BaseServiceTest() {
             // Arrange
             val userId = IdGenerator.generateId("usr")
             val pictureKey = "users/$userId/profile_picture"
-            val user = TestDataFactory.createUser(userId = userId, pictureKey = pictureKey)
+            val user = UnitUserFactory.createUserEntity(userId = userId, pictureKey = pictureKey)
 
             every { userRepository.findById(userId) } returns Optional.of(user)
             every { projectRepository.findAllByOwnerId(userId) } returns emptyList()
@@ -715,7 +717,7 @@ class UserServiceTest : BaseServiceTest() {
         fun testDeleteAccountNoPhotoNoS3Delete() {
             // Arrange
             val userId = IdGenerator.generateId("usr")
-            val user = TestDataFactory.createUser(userId = userId, pictureKey = null)
+            val user = UnitUserFactory.createUserEntity(userId = userId, pictureKey = null)
 
             every { userRepository.findById(userId) } returns Optional.of(user)
             every { projectRepository.findAllByOwnerId(userId) } returns emptyList()
@@ -755,8 +757,8 @@ class UserServiceTest : BaseServiceTest() {
         fun testDeleteAccountProjectDeletionFails() {
             // Arrange
             val userId = IdGenerator.generateId("usr")
-            val user = TestDataFactory.createUser(userId = userId, pictureKey = null)
-            val ownedProject = TestDataFactory.createProject(ownerId = userId)
+            val user = UnitUserFactory.createUserEntity(userId = userId, pictureKey = null)
+            val ownedProject = ProjectFactory.createProjectEntity(ownerId = userId)
 
             every { userRepository.findById(userId) } returns Optional.of(user)
             every { projectRepository.findAllByOwnerId(userId) } returns listOf(ownedProject)
@@ -779,8 +781,8 @@ class UserServiceTest : BaseServiceTest() {
         fun testDeleteAccountContinuesOnRecordingDeletionFailure() {
             // Arrange
             val userId = IdGenerator.generateId("usr")
-            val user = TestDataFactory.createUser(userId = userId, pictureKey = null)
-            val orphanedRecording = TestDataFactory.createRecording(
+            val user = UnitUserFactory.createUserEntity(userId = userId, pictureKey = null)
+            val orphanedRecording = RecordingFactory.createRecordingEntity(
                 userId = userId,
                 projectId = null,
             )
@@ -808,10 +810,10 @@ class UserServiceTest : BaseServiceTest() {
         fun testDeleteAccountMultipleOwnedProjects() {
             // Arrange
             val userId = IdGenerator.generateId("usr")
-            val user = TestDataFactory.createUser(userId = userId, pictureKey = null)
-            val project1 = TestDataFactory.createProject(ownerId = userId)
-            val project2 = TestDataFactory.createProject(ownerId = userId)
-            val project3 = TestDataFactory.createProject(ownerId = userId)
+            val user = UnitUserFactory.createUserEntity(userId = userId, pictureKey = null)
+            val project1 = ProjectFactory.createProjectEntity(ownerId = userId)
+            val project2 = ProjectFactory.createProjectEntity(ownerId = userId)
+            val project3 = ProjectFactory.createProjectEntity(ownerId = userId)
 
             every { userRepository.findById(userId) } returns Optional.of(user)
             every { projectRepository.findAllByOwnerId(userId) } returns listOf(project1, project2, project3)
@@ -835,17 +837,17 @@ class UserServiceTest : BaseServiceTest() {
             val userId = IdGenerator.generateId("usr")
             val otherUserId = IdGenerator.generateId("usr")
             val pictureKey = "users/$userId/profile_picture"
-            val user = TestDataFactory.createUser(userId = userId, pictureKey = pictureKey)
+            val user = UnitUserFactory.createUserEntity(userId = userId, pictureKey = pictureKey)
 
-            val ownedProject = TestDataFactory.createProject(ownerId = userId)
-            val participatingProject = TestDataFactory.createProject(
+            val ownedProject = ProjectFactory.createProjectEntity(ownerId = userId)
+            val participatingProject = ProjectFactory.createProjectEntity(
                 ownerId = otherUserId,
                 users = listOf(
                     ProjectEntity.ProjectUser(userId = otherUserId, role = ProjectEntity.ProjectRole.OWNER),
                     ProjectEntity.ProjectUser(userId = userId, role = ProjectEntity.ProjectRole.VIEWER),
                 ),
             )
-            val orphanedRecording = TestDataFactory.createRecording(userId = userId, projectId = null)
+            val orphanedRecording = RecordingFactory.createRecordingEntity(userId = userId, projectId = null)
 
             every { userRepository.findById(userId) } returns Optional.of(user)
             every { projectRepository.findAllByOwnerId(userId) } returns listOf(ownedProject)

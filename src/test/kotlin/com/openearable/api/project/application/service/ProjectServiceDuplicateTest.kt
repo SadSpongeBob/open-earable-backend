@@ -1,9 +1,9 @@
 package com.openearable.api.project.application.service
 
 import com.openearable.api.infrastructure.BaseServiceTest
-import com.openearable.api.factories.TestDataFactory
 import com.openearable.api.common.model.error.ResourceError
 import com.openearable.api.common.model.util.IdGenerator
+import com.openearable.api.factories.ProjectFactory
 import com.openearable.api.project.interfaces.out.ProjectRepository
 import com.openearable.api.project.model.entity.ProjectEntity
 import com.openearable.api.recording.interfaces.out.RecordingRepository
@@ -130,7 +130,7 @@ class ProjectServiceDuplicateTest : BaseServiceTest() {
             // Arrange
             val ownerId = IdGenerator.generateId("usr")
             val projectId = IdGenerator.generateId("prj")
-            val project = TestDataFactory.createProject(
+            val project = ProjectFactory.createProjectEntity(
                 projectId = projectId,
                 ownerId = ownerId,
                 projectName = "Original Project",
@@ -161,7 +161,7 @@ class ProjectServiceDuplicateTest : BaseServiceTest() {
             val ownerId = IdGenerator.generateId("usr")
             val memberId = IdGenerator.generateId("usr")
             val projectId = IdGenerator.generateId("prj")
-            val project = TestDataFactory.createProject(
+            val project = ProjectFactory.createProjectEntity(
                 projectId = projectId,
                 ownerId = ownerId,
                 projectName = "Shared Project",
@@ -198,7 +198,7 @@ class ProjectServiceDuplicateTest : BaseServiceTest() {
             // Arrange
             val ownerId = IdGenerator.generateId("usr")
             val projectId = IdGenerator.generateId("prj")
-            val project = TestDataFactory.createProject(
+            val project = ProjectFactory.createProjectEntity(
                 projectId = projectId,
                 ownerId = ownerId,
                 projectName = "My Project",
@@ -224,7 +224,7 @@ class ProjectServiceDuplicateTest : BaseServiceTest() {
             // Arrange
             val ownerId = IdGenerator.generateId("usr")
             val projectId = IdGenerator.generateId("prj")
-            val project = TestDataFactory.createProject(
+            val project = ProjectFactory.createProjectEntity(
                 projectId = projectId,
                 ownerId = ownerId,
                 projectName = "Original",
@@ -251,7 +251,7 @@ class ProjectServiceDuplicateTest : BaseServiceTest() {
             val ownerId = IdGenerator.generateId("usr")
             val viewerId = IdGenerator.generateId("usr")
             val projectId = IdGenerator.generateId("prj")
-            val project = TestDataFactory.createProject(
+            val project = ProjectFactory.createProjectEntity(
                 projectId = projectId,
                 ownerId = ownerId,
                 projectName = "Viewable Project",
@@ -282,7 +282,7 @@ class ProjectServiceDuplicateTest : BaseServiceTest() {
             val ownerId = IdGenerator.generateId("usr")
             val editorId = IdGenerator.generateId("usr")
             val projectId = IdGenerator.generateId("prj")
-            val project = TestDataFactory.createProject(
+            val project = ProjectFactory.createProjectEntity(
                 projectId = projectId,
                 ownerId = ownerId,
                 projectName = "Editable Project",
@@ -319,7 +319,7 @@ class ProjectServiceDuplicateTest : BaseServiceTest() {
             val ownerId = IdGenerator.generateId("usr")
             val nonMemberId = IdGenerator.generateId("usr")
             val projectId = IdGenerator.generateId("prj")
-            val project = TestDataFactory.createProject(
+            val project = ProjectFactory.createProjectEntity(
                 projectId = projectId,
                 ownerId = ownerId,
                 projectName = "Private Project",
@@ -416,7 +416,7 @@ class ProjectServiceDuplicateTest : BaseServiceTest() {
             val ownerId = IdGenerator.generateId("usr")
             val projectId = IdGenerator.generateId("prj")
             val recordingId = IdGenerator.generateId("rcd")
-            val project = TestDataFactory.createProject(
+            val project = ProjectFactory.createProjectEntity(
                 projectId = projectId,
                 ownerId = ownerId,
                 projectName = "Project With Recordings",
@@ -446,7 +446,7 @@ class ProjectServiceDuplicateTest : BaseServiceTest() {
                 projectId = projectId,
                 userId = ownerId,
             )
-            val project = TestDataFactory.createProject(
+            val project = ProjectFactory.createProjectEntity(
                 projectId = projectId,
                 ownerId = ownerId,
                 projectName = "Project",
@@ -471,7 +471,7 @@ class ProjectServiceDuplicateTest : BaseServiceTest() {
             // Arrange
             val ownerId = IdGenerator.generateId("usr")
             val projectId = IdGenerator.generateId("prj")
-            val project = TestDataFactory.createProject(
+            val project = ProjectFactory.createProjectEntity(
                 projectId = projectId,
                 ownerId = ownerId,
                 projectName = "Project",
@@ -517,7 +517,7 @@ class ProjectServiceDuplicateTest : BaseServiceTest() {
                 userId = ownerId,
             )
 
-            val project = TestDataFactory.createProject(
+            val project = ProjectFactory.createProjectEntity(
                 projectId = projectId,
                 ownerId = ownerId,
                 projectName = "Mixed Status Project",
@@ -561,7 +561,7 @@ class ProjectServiceDuplicateTest : BaseServiceTest() {
                 userId = ownerId,
             )
 
-            val project = TestDataFactory.createProject(
+            val project = ProjectFactory.createProjectEntity(
                 projectId = projectId,
                 ownerId = ownerId,
                 projectName = "Project With Failed",
@@ -603,7 +603,7 @@ class ProjectServiceDuplicateTest : BaseServiceTest() {
                 userId = ownerId,
             )
 
-            val project = TestDataFactory.createProject(
+            val project = ProjectFactory.createProjectEntity(
                 projectId = projectId,
                 ownerId = ownerId,
                 projectName = "No Completed",
@@ -639,7 +639,7 @@ class ProjectServiceDuplicateTest : BaseServiceTest() {
                 video = createVideoFile(key = videoKey),
             )
 
-            val project = TestDataFactory.createProject(
+            val project = ProjectFactory.createProjectEntity(
                 projectId = projectId,
                 ownerId = ownerId,
                 projectName = "Video Project",
@@ -676,7 +676,7 @@ class ProjectServiceDuplicateTest : BaseServiceTest() {
                 sensors = listOf(sensor),
             )
 
-            val project = TestDataFactory.createProject(
+            val project = ProjectFactory.createProjectEntity(
                 projectId = projectId,
                 ownerId = ownerId,
                 projectName = "Sensor Project",
@@ -714,7 +714,7 @@ class ProjectServiceDuplicateTest : BaseServiceTest() {
                 thumbnailKey = thumbnailKey,
             )
 
-            val project = TestDataFactory.createProject(
+            val project = ProjectFactory.createProjectEntity(
                 projectId = projectId,
                 ownerId = ownerId,
                 projectName = "Thumbnail Project",
@@ -751,7 +751,7 @@ class ProjectServiceDuplicateTest : BaseServiceTest() {
                 thumbnailKey = null,
             )
 
-            val project = TestDataFactory.createProject(
+            val project = ProjectFactory.createProjectEntity(
                 projectId = projectId,
                 ownerId = ownerId,
                 projectName = "No Thumbnail Project",
@@ -785,7 +785,7 @@ class ProjectServiceDuplicateTest : BaseServiceTest() {
                 userId = ownerId,
             )
 
-            val project = TestDataFactory.createProject(
+            val project = ProjectFactory.createProjectEntity(
                 projectId = projectId,
                 ownerId = ownerId,
                 projectName = "ID Test Project",
@@ -826,7 +826,7 @@ class ProjectServiceDuplicateTest : BaseServiceTest() {
                 sensors = listOf(sensor),
             )
 
-            val project = TestDataFactory.createProject(
+            val project = ProjectFactory.createProjectEntity(
                 projectId = projectId,
                 ownerId = ownerId,
                 projectName = "Sensor ID Project",
@@ -866,7 +866,7 @@ class ProjectServiceDuplicateTest : BaseServiceTest() {
                 userId = ownerId,
             )
 
-            val project = TestDataFactory.createProject(
+            val project = ProjectFactory.createProjectEntity(
                 projectId = projectId,
                 ownerId = ownerId,
                 projectName = "ProjectId Test",
@@ -918,7 +918,7 @@ class ProjectServiceDuplicateTest : BaseServiceTest() {
                 thumbnailKey = "thumb2",
             )
 
-            val project = TestDataFactory.createProject(
+            val project = ProjectFactory.createProjectEntity(
                 projectId = projectId,
                 ownerId = ownerId,
                 projectName = "Multi Recording Project",
@@ -955,7 +955,7 @@ class ProjectServiceDuplicateTest : BaseServiceTest() {
                 userId = ownerId,
             )
 
-            val project = TestDataFactory.createProject(
+            val project = ProjectFactory.createProjectEntity(
                 projectId = projectId,
                 ownerId = ownerId,
                 projectName = "Save Test Project",
