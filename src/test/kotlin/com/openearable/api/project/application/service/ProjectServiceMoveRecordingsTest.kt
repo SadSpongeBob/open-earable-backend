@@ -1,9 +1,10 @@
 package com.openearable.api.project.application.service
 
 import com.openearable.api.infrastructure.BaseServiceTest
-import com.openearable.api.factories.TestDataFactory
 import com.openearable.api.common.model.error.ResourceError
 import com.openearable.api.common.model.util.IdGenerator
+import com.openearable.api.factories.ProjectFactory
+import com.openearable.api.factories.RecordingFactory
 import com.openearable.api.project.interfaces.out.ProjectRepository
 import com.openearable.api.project.model.entity.ProjectEntity
 import com.openearable.api.project.model.http.MoveRecordingRequest
@@ -84,20 +85,20 @@ class ProjectServiceMoveRecordingsTest : BaseServiceTest() {
         fun testMoveRecordingsSuccess() {
             // Arrange
             val userId = IdGenerator.generateId("usr")
-            val sourceProject = TestDataFactory.createProject(
+            val sourceProject = ProjectFactory.createProjectEntity(
                 ownerId = userId,
                 recordingIds = listOf("rec-1", "rec-2"),
             )
-            val targetProject = TestDataFactory.createProject(
+            val targetProject = ProjectFactory.createProjectEntity(
                 ownerId = userId,
                 recordingIds = listOf("rec-existing"),
             )
-            val recording1 = TestDataFactory.createRecording(
+            val recording1 = RecordingFactory.createRecordingEntity(
                 recordingId = "rec-1",
                 projectId = sourceProject.projectId,
                 userId = userId,
             )
-            val recording2 = TestDataFactory.createRecording(
+            val recording2 = RecordingFactory.createRecordingEntity(
                 recordingId = "rec-2",
                 projectId = sourceProject.projectId,
                 userId = userId,
@@ -144,20 +145,20 @@ class ProjectServiceMoveRecordingsTest : BaseServiceTest() {
         fun testMoveDoesNotFilterByUploadStatus() {
 
             val userId = IdGenerator.generateId("usr")
-            val sourceProject = TestDataFactory.createProject(
+            val sourceProject = ProjectFactory.createProjectEntity(
                 ownerId = userId,
                 recordingIds = listOf("rec-pending", "rec-completed"),
             )
-            val targetProject = TestDataFactory.createProject(
+            val targetProject = ProjectFactory.createProjectEntity(
                 ownerId = userId,
                 recordingIds = emptyList(),
             )
-            val pendingRecording = TestDataFactory.createRecording(
+            val pendingRecording = RecordingFactory.createRecordingEntity(
                 recordingId = "rec-pending",
                 projectId = sourceProject.projectId,
                 userId = userId,
             ).also { it.uploadStatus = RecordingEntity.UploadStatus.PENDING }
-            val completedRecording = TestDataFactory.createRecording(
+            val completedRecording = RecordingFactory.createRecordingEntity(
                 recordingId = "rec-completed",
                 projectId = sourceProject.projectId,
                 userId = userId,
@@ -190,7 +191,7 @@ class ProjectServiceMoveRecordingsTest : BaseServiceTest() {
         fun testNoWriteAccessToSourceProject() {
             val ownerId = IdGenerator.generateId("usr")
             val viewerId = IdGenerator.generateId("usr")
-            val sourceProject = TestDataFactory.createProject(
+            val sourceProject = ProjectFactory.createProjectEntity(
                 ownerId = ownerId,
                 recordingIds = listOf("rec-1"),
                 users = listOf(
@@ -198,10 +199,10 @@ class ProjectServiceMoveRecordingsTest : BaseServiceTest() {
                     ProjectEntity.ProjectUser(userId = viewerId, role = ProjectEntity.ProjectRole.VIEWER),
                 ),
             )
-            val targetProject = TestDataFactory.createProject(
+            val targetProject = ProjectFactory.createProjectEntity(
                 ownerId = viewerId,
             )
-            val recording = TestDataFactory.createRecording(
+            val recording = RecordingFactory.createRecordingEntity(
                 recordingId = "rec-1",
                 projectId = sourceProject.projectId,
                 userId = ownerId,
@@ -233,11 +234,11 @@ class ProjectServiceMoveRecordingsTest : BaseServiceTest() {
             // Arrange - user is not in the source project users list at all
             val ownerId = IdGenerator.generateId("usr")
             val strangerId = IdGenerator.generateId("usr")
-            val sourceProject = TestDataFactory.createProject(
+            val sourceProject = ProjectFactory.createProjectEntity(
                 ownerId = ownerId,
                 recordingIds = listOf("rec-1"),
             )
-            val recording = TestDataFactory.createRecording(
+            val recording = RecordingFactory.createRecordingEntity(
                 recordingId = "rec-1",
                 projectId = sourceProject.projectId,
                 userId = ownerId,
@@ -267,18 +268,18 @@ class ProjectServiceMoveRecordingsTest : BaseServiceTest() {
             // Arrange - user has write access to source but is VIEWER on target
             val ownerId = IdGenerator.generateId("usr")
             val userId = IdGenerator.generateId("usr")
-            val sourceProject = TestDataFactory.createProject(
+            val sourceProject = ProjectFactory.createProjectEntity(
                 ownerId = userId,
                 recordingIds = listOf("rec-1"),
             )
-            val targetProject = TestDataFactory.createProject(
+            val targetProject = ProjectFactory.createProjectEntity(
                 ownerId = ownerId,
                 users = listOf(
                     ProjectEntity.ProjectUser(userId = ownerId, role = ProjectEntity.ProjectRole.OWNER),
                     ProjectEntity.ProjectUser(userId = userId, role = ProjectEntity.ProjectRole.VIEWER),
                 ),
             )
-            val recording = TestDataFactory.createRecording(
+            val recording = RecordingFactory.createRecordingEntity(
                 recordingId = "rec-1",
                 projectId = sourceProject.projectId,
                 userId = userId,
@@ -311,15 +312,15 @@ class ProjectServiceMoveRecordingsTest : BaseServiceTest() {
         fun testRecordingNotInSourceProjectRecordingIds() {
 
             val userId = IdGenerator.generateId("usr")
-            val sourceProject = TestDataFactory.createProject(
+            val sourceProject = ProjectFactory.createProjectEntity(
                 ownerId = userId,
                 recordingIds = emptyList(), // recording not in the list
             )
-            val targetProject = TestDataFactory.createProject(
+            val targetProject = ProjectFactory.createProjectEntity(
                 ownerId = userId,
                 recordingIds = emptyList(),
             )
-            val recording = TestDataFactory.createRecording(
+            val recording = RecordingFactory.createRecordingEntity(
                 recordingId = "rec-orphan",
                 projectId = sourceProject.projectId, // points to source project
                 userId = userId,
@@ -350,12 +351,12 @@ class ProjectServiceMoveRecordingsTest : BaseServiceTest() {
         fun testTargetProjectNotFound() {
             // Arrange
             val userId = IdGenerator.generateId("usr")
-            val sourceProject = TestDataFactory.createProject(
+            val sourceProject = ProjectFactory.createProjectEntity(
                 ownerId = userId,
                 recordingIds = listOf("rec-1"),
             )
             val targetProjectId = IdGenerator.generateId("prj")
-            val recording = TestDataFactory.createRecording(
+            val recording = RecordingFactory.createRecordingEntity(
                 recordingId = "rec-1",
                 projectId = sourceProject.projectId,
                 userId = userId,
@@ -388,20 +389,20 @@ class ProjectServiceMoveRecordingsTest : BaseServiceTest() {
         fun testRecordingIdListsUpdatedCorrectly() {
             // Arrange
             val userId = IdGenerator.generateId("usr")
-            val sourceProject = TestDataFactory.createProject(
+            val sourceProject = ProjectFactory.createProjectEntity(
                 ownerId = userId,
                 recordingIds = listOf("rec-1", "rec-2", "rec-stay"),
             )
-            val targetProject = TestDataFactory.createProject(
+            val targetProject = ProjectFactory.createProjectEntity(
                 ownerId = userId,
                 recordingIds = listOf("rec-already-there"),
             )
-            val recording1 = TestDataFactory.createRecording(
+            val recording1 = RecordingFactory.createRecordingEntity(
                 recordingId = "rec-1",
                 projectId = sourceProject.projectId,
                 userId = userId,
             )
-            val recording2 = TestDataFactory.createRecording(
+            val recording2 = RecordingFactory.createRecordingEntity(
                 recordingId = "rec-2",
                 projectId = sourceProject.projectId,
                 userId = userId,
@@ -447,16 +448,16 @@ class ProjectServiceMoveRecordingsTest : BaseServiceTest() {
         fun testMoveToUnassignedSuccess() {
             // Arrange
             val userId = IdGenerator.generateId("usr")
-            val sourceProject = TestDataFactory.createProject(
+            val sourceProject = ProjectFactory.createProjectEntity(
                 ownerId = userId,
                 recordingIds = listOf("rec-1", "rec-2"),
             )
-            val recording1 = TestDataFactory.createRecording(
+            val recording1 = RecordingFactory.createRecordingEntity(
                 recordingId = "rec-1",
                 projectId = sourceProject.projectId,
                 userId = userId,
             )
-            val recording2 = TestDataFactory.createRecording(
+            val recording2 = RecordingFactory.createRecordingEntity(
                 recordingId = "rec-2",
                 projectId = sourceProject.projectId,
                 userId = userId,
@@ -490,11 +491,11 @@ class ProjectServiceMoveRecordingsTest : BaseServiceTest() {
         fun testRecordingIdsRemovedFromSourceOnMoveToUnassigned() {
             // Arrange
             val userId = IdGenerator.generateId("usr")
-            val sourceProject = TestDataFactory.createProject(
+            val sourceProject = ProjectFactory.createProjectEntity(
                 ownerId = userId,
                 recordingIds = listOf("rec-1", "rec-keep"),
             )
-            val recording = TestDataFactory.createRecording(
+            val recording = RecordingFactory.createRecordingEntity(
                 recordingId = "rec-1",
                 projectId = sourceProject.projectId,
                 userId = userId,
@@ -527,11 +528,11 @@ class ProjectServiceMoveRecordingsTest : BaseServiceTest() {
         fun testRecordingEntitiesHaveNullProjectId() {
             // Arrange
             val userId = IdGenerator.generateId("usr")
-            val sourceProject = TestDataFactory.createProject(
+            val sourceProject = ProjectFactory.createProjectEntity(
                 ownerId = userId,
                 recordingIds = listOf("rec-1"),
             )
-            val recording = TestDataFactory.createRecording(
+            val recording = RecordingFactory.createRecordingEntity(
                 recordingId = "rec-1",
                 projectId = sourceProject.projectId,
                 userId = userId,
@@ -565,7 +566,7 @@ class ProjectServiceMoveRecordingsTest : BaseServiceTest() {
         fun testMoveUnassignedRecordingsToUnassigned() {
 
             val userId = IdGenerator.generateId("usr")
-            val recording = TestDataFactory.createRecording(
+            val recording = RecordingFactory.createRecordingEntity(
                 recordingId = "rec-1",
                 projectId = null, // already unassigned
                 userId = userId,
@@ -626,12 +627,12 @@ class ProjectServiceMoveRecordingsTest : BaseServiceTest() {
             val userId = IdGenerator.generateId("usr")
             val projectId1 = IdGenerator.generateId("prj")
             val projectId2 = IdGenerator.generateId("prj")
-            val recording1 = TestDataFactory.createRecording(
+            val recording1 = RecordingFactory.createRecordingEntity(
                 recordingId = "rec-1",
                 projectId = projectId1,
                 userId = userId,
             )
-            val recording2 = TestDataFactory.createRecording(
+            val recording2 = RecordingFactory.createRecordingEntity(
                 recordingId = "rec-2",
                 projectId = projectId2,
                 userId = userId,
@@ -661,12 +662,12 @@ class ProjectServiceMoveRecordingsTest : BaseServiceTest() {
 
             val userId = IdGenerator.generateId("usr")
             val projectId = IdGenerator.generateId("prj")
-            val project = TestDataFactory.createProject(
+            val project = ProjectFactory.createProjectEntity(
                 projectId = projectId,
                 ownerId = userId,
                 recordingIds = listOf("rec-1"),
             )
-            val recording = TestDataFactory.createRecording(
+            val recording = RecordingFactory.createRecordingEntity(
                 recordingId = "rec-1",
                 projectId = projectId,
                 userId = userId,
@@ -698,7 +699,7 @@ class ProjectServiceMoveRecordingsTest : BaseServiceTest() {
 
             val userId = IdGenerator.generateId("usr")
             val phantomProjectId = IdGenerator.generateId("prj")
-            val recording = TestDataFactory.createRecording(
+            val recording = RecordingFactory.createRecordingEntity(
                 recordingId = "rec-1",
                 projectId = phantomProjectId,
                 userId = userId,
@@ -725,20 +726,20 @@ class ProjectServiceMoveRecordingsTest : BaseServiceTest() {
         fun testMixOfProjectOwnedAndUnassignedRecordings() {
 
             val userId = IdGenerator.generateId("usr")
-            val sourceProject = TestDataFactory.createProject(
+            val sourceProject = ProjectFactory.createProjectEntity(
                 ownerId = userId,
                 recordingIds = listOf("rec-1"),
             )
-            val targetProject = TestDataFactory.createProject(
+            val targetProject = ProjectFactory.createProjectEntity(
                 ownerId = userId,
                 recordingIds = emptyList(),
             )
-            val projectRecording = TestDataFactory.createRecording(
+            val projectRecording = RecordingFactory.createRecordingEntity(
                 recordingId = "rec-1",
                 projectId = sourceProject.projectId,
                 userId = userId,
             )
-            val unassignedRecording = TestDataFactory.createRecording(
+            val unassignedRecording = RecordingFactory.createRecordingEntity(
                 recordingId = "rec-unassigned",
                 projectId = null,
                 userId = userId,
@@ -779,11 +780,11 @@ class ProjectServiceMoveRecordingsTest : BaseServiceTest() {
         fun testMoveUnassignedRecordingsToProject() {
             // Arrange - recordings have no projectId, so no source project is looked up
             val userId = IdGenerator.generateId("usr")
-            val targetProject = TestDataFactory.createProject(
+            val targetProject = ProjectFactory.createProjectEntity(
                 ownerId = userId,
                 recordingIds = emptyList(),
             )
-            val recording = TestDataFactory.createRecording(
+            val recording = RecordingFactory.createRecordingEntity(
                 recordingId = "rec-1",
                 projectId = null,
                 userId = userId,
@@ -819,14 +820,14 @@ class ProjectServiceMoveRecordingsTest : BaseServiceTest() {
 
             val ownerId = IdGenerator.generateId("usr")
             val viewerId = IdGenerator.generateId("usr")
-            val targetProject = TestDataFactory.createProject(
+            val targetProject = ProjectFactory.createProjectEntity(
                 ownerId = ownerId,
                 users = listOf(
                     ProjectEntity.ProjectUser(userId = ownerId, role = ProjectEntity.ProjectRole.OWNER),
                     ProjectEntity.ProjectUser(userId = viewerId, role = ProjectEntity.ProjectRole.VIEWER),
                 ),
             )
-            val recording = TestDataFactory.createRecording(
+            val recording = RecordingFactory.createRecordingEntity(
                 recordingId = "rec-1",
                 projectId = null,
                 userId = viewerId,
@@ -858,7 +859,7 @@ class ProjectServiceMoveRecordingsTest : BaseServiceTest() {
             // Arrange
             val userId = IdGenerator.generateId("usr")
             val targetProjectId = IdGenerator.generateId("prj")
-            val recording = TestDataFactory.createRecording(
+            val recording = RecordingFactory.createRecordingEntity(
                 recordingId = "rec-1",
                 projectId = null,
                 userId = userId,

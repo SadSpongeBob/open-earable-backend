@@ -6,6 +6,7 @@ import com.openearable.api.project.model.entity.ProjectEntity
 object ProjectFactory {
     fun createProjectEntity(
         projectId: String = IdGenerator.generateId("prj"),
+        projectName: String = faker.company.industry(),
         ownerId: String = IdGenerator.generateId("usr"),
         recordingIds: List<String> =
             listOf(IdGenerator.generateId("rcd"), IdGenerator.generateId("rcd")),
@@ -13,7 +14,7 @@ object ProjectFactory {
     ) =
         ProjectEntity(
             projectId = projectId,
-            projectName = faker.gameOfThrones.toString(),
+            projectName = projectName,
             users =
                 listOf(createProjectUser(userId = ownerId, role = ProjectEntity.ProjectRole.OWNER))
                     .plus(users),
