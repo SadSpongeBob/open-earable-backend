@@ -293,6 +293,7 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
                 <configuration>
+                    <skipTests>${skipUTs}</skipTests>
                     <excludes>
                         <exclude>**/*IT.*</exclude>
                     </excludes>
