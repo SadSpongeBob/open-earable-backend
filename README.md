@@ -134,6 +134,14 @@ The project separates **unit tests** and **integration tests**.
 mvn clean test
 ```
 
+Alternatively:
+
+```bash
+mvn clean verify -DskipITs=true
+```
+
+Unit tests are executed using the Maven Surefire Plugin.
+
 ---
 
 ### Run Integration Tests Only
@@ -153,6 +161,17 @@ Integration tests are executed via the Maven Failsafe Plugin.
 ```bash
 mvn clean verify
 ```
+
+---
+
+### Code Coverage Report
+
+Code coverage is generated using JaCoCo.
+
+The reports can be found under:
+`/target/site/jacoco/`
+
+[Click to open the report.](target/site/jacoco/index.html)
 
 ---
 
