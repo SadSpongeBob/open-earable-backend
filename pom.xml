@@ -31,10 +31,10 @@
         </developer>
     </developers>
     <scm>
-        <connection/>
-        <developerConnection/>
-        <tag/>
-        <url/>
+        <connection>scm:git:https://github.com/SadSpongeBob/open-earable-backend.git</connection>
+        <developerConnection>scm:git:ssh:git@github.com:SadSpongeBob/open-earable-backend.git</developerConnection>
+        <tag>HEAD</tag>
+        <url>https://github.com/SadSpongeBob/open-earable-backend</url>
     </scm>
     <properties>
         <!-- Language -->
