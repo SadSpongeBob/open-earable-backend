@@ -17,28 +17,24 @@
     <developers>
         <developer>
             <name>Kuzey Aydınhan</name>
-            <email>[REDACTED]@student.kit.edu</email>
+            <email>aydinhankuzey@gmail.com</email>
             <properties>
                 <gitUsername>SadSpongeBob</gitUsername>
-                <studentNr>[REDACTED]</studentNr>
-                <studentCode>[REDACTED]</studentCode>
             </properties>
         </developer>
         <developer>
             <name>Mayas Jain</name>
-            <email>[REDACTED]@student.kit.edu</email>
+            <email>mayasjain646@gmail.com</email>
             <properties>
-                <gitUsername>Mayas Jain</gitUsername>
-                <studentNr>[REDACTED]</studentNr>
-                <studentCode>[REDACTED]</studentCode>
+                <gitUsername>mayasjain</gitUsername>
             </properties>
         </developer>
     </developers>
     <scm>
-        <connection/>
-        <developerConnection/>
-        <tag/>
-        <url/>
+        <connection>scm:git:https://github.com/SadSpongeBob/open-earable-backend.git</connection>
+        <developerConnection>scm:git:ssh:git@github.com:SadSpongeBob/open-earable-backend.git</developerConnection>
+        <tag>HEAD</tag>
+        <url>https://github.com/SadSpongeBob/open-earable-backend</url>
     </scm>
     <properties>
         <!-- Language -->
