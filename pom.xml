@@ -17,20 +17,16 @@
     <developers>
         <developer>
             <name>Kuzey Aydınhan</name>
-            <email>[REDACTED]@student.kit.edu</email>
+            <email>aydinhankuzey@gmail.com</email>
             <properties>
                 <gitUsername>SadSpongeBob</gitUsername>
-                <studentNr>[REDACTED]</studentNr>
-                <studentCode>[REDACTED]</studentCode>
             </properties>
         </developer>
         <developer>
             <name>Mayas Jain</name>
-            <email>[REDACTED]@student.kit.edu</email>
+            <email/>
             <properties>
-                <gitUsername>Mayas Jain</gitUsername>
-                <studentNr>[REDACTED]</studentNr>
-                <studentCode>[REDACTED]</studentCode>
+                <gitUsername>mayasjain</gitUsername>
             </properties>
         </developer>
     </developers>
